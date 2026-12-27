@@ -16,7 +16,7 @@ class GenerateIdeHelperTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->outputPath = sys_get_temp_dir() . '/_ide_helper_fast2sms_test.php';
+        $this->outputPath = sys_get_temp_dir() . '/' . uniqid('_ide_helper_fast2sms_', true) . '.php';
     }
 
     protected function tearDown(): void
