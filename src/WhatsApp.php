@@ -18,6 +18,7 @@ use Shakil\Fast2sms\DataTransferObjects\WhatsAppParameters;
 use Shakil\Fast2sms\Enums\WhatsAppType;
 use Shakil\Fast2sms\Events\WhatsAppFailed;
 use Shakil\Fast2sms\Events\WhatsAppSent;
+use Shakil\Fast2sms\Exceptions\ConfigurationException;
 use Shakil\Fast2sms\Exceptions\DuplicateSendException;
 use Shakil\Fast2sms\Exceptions\InsufficientBalanceException;
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
@@ -83,7 +84,7 @@ class WhatsApp extends BaseFast2smsService implements ImmediateWhatsAppSenderInt
             return $this->sendMetaMessage($to, $messageBody, $phoneNumberId);
         }
 
-        $phoneNumberId ??= $this->defaultPhoneNumberId;
+        $phoneNumberId = $this->requirePhoneNumberId($phoneNumberId ?? $this->defaultPhoneNumberId);
         $payload = array_merge(['to' => $to, 'phone_number_id' => $phoneNumberId], $messageBody);
 
         return $this->sendOnce('post', '/whatsapp-session', $payload);
@@ -103,7 +104,7 @@ class WhatsApp extends BaseFast2smsService implements ImmediateWhatsAppSenderInt
      */
     public function sendMetaMessage(string $to, array $payload, ?string $phoneNumberId = null, ?string $version = null): WhatsAppResponse
     {
-        $phoneNumberId ??= $this->defaultPhoneNumberId;
+        $phoneNumberId = $this->requirePhoneNumberId($phoneNumberId ?? $this->defaultPhoneNumberId);
         $version ??= $this->version;
         $fullPayload = array_merge(['messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => $to], $payload);
 
@@ -250,7 +251,22 @@ class WhatsApp extends BaseFast2smsService implements ImmediateWhatsAppSenderInt
      */
     protected function senderPhoneNumberId(): string
     {
-        return $this->getFromPhoneNumberId() ?: $this->defaultPhoneNumberId;
+        return $this->requirePhoneNumberId($this->getFromPhoneNumberId() ?: $this->defaultPhoneNumberId);
+    }
+
+    /**
+     * Without an ID the request would go to a broken URL. The fake and the log
+     * driver send nothing, so they do not need one.
+     *
+     * @throws ConfigurationException
+     */
+    protected function requirePhoneNumberId(string $phoneNumberId): string
+    {
+        if ($phoneNumberId === '' && ! self::isFaking() && config('fast2sms.driver') !== 'log') {
+            throw ConfigurationException::missingWhatsAppPhoneNumberId();
+        }
+
+        return $phoneNumberId;
     }
 
     /**

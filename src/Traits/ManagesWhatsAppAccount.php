@@ -65,7 +65,7 @@ trait ManagesWhatsAppAccount
      */
     public function getPhoneNumberDetails(?string $phoneNumberId = null): WhatsAppResponse
     {
-        $phoneNumberId ??= $this->defaultPhoneNumberId;
+        $phoneNumberId = $this->requirePhoneNumberId($phoneNumberId ?? $this->defaultPhoneNumberId);
         $payload = ['phone_number_id' => $phoneNumberId];
 
         return $this->fetch($payload, fn (): ResponseInterface => $this->client()->get("/whatsapp/{$this->version}/{$phoneNumberId}"));

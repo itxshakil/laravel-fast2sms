@@ -25,7 +25,7 @@ trait ManagesWhatsAppTemplates
         ?string $phoneNumberId = null,
         ?string $documentFilename = null,
     ): WhatsAppResponse {
-        $phoneNumberId ??= $this->defaultPhoneNumberId;
+        $phoneNumberId = $this->requirePhoneNumberId($phoneNumberId ?? $this->defaultPhoneNumberId);
         $numbersStr = is_array($numbers) ? implode(',', $numbers) : $numbers;
 
         $query = [

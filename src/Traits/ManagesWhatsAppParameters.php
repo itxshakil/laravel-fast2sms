@@ -269,6 +269,9 @@ trait ManagesWhatsAppParameters
                 throw ValidationException::missingRecipient();
             }
 
+            // Fail here, not later in the worker.
+            $this->senderPhoneNumberId();
+
             $job = $this->configureJob(new SendWhatsAppJob(WhatsAppParameters::fromWhatsApp($this)));
         } finally {
             $this->afterApiCall();
