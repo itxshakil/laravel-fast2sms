@@ -99,7 +99,7 @@ trait ManagesWhatsAppActions
         ];
 
         try {
-            return $this->deliver($payload, fn (): ResponseInterface => $this->client->post("/whatsapp/{$this->version}/{$phoneNumberId}/block_users", $payload));
+            return $this->deliver($payload, fn (): ResponseInterface => $this->client()->post("/whatsapp/{$this->version}/{$phoneNumberId}/block_users", $payload));
         } finally {
             $this->afterApiCall();
         }
@@ -125,7 +125,7 @@ trait ManagesWhatsAppActions
         ];
 
         try {
-            return $this->deliver($payload, fn (): ResponseInterface => $this->client->delete("/whatsapp/{$this->version}/{$phoneNumberId}/block_users", $payload));
+            return $this->deliver($payload, fn (): ResponseInterface => $this->client()->delete("/whatsapp/{$this->version}/{$phoneNumberId}/block_users", $payload));
         } finally {
             $this->afterApiCall();
         }
@@ -143,7 +143,7 @@ trait ManagesWhatsAppActions
         $payload = ['phone_number_id' => $phoneNumberId];
 
         try {
-            return $this->deliver($payload, fn (): ResponseInterface => $this->client->get("/whatsapp/{$this->version}/{$phoneNumberId}/block_users"));
+            return $this->deliver($payload, fn (): ResponseInterface => $this->client()->get("/whatsapp/{$this->version}/{$phoneNumberId}/block_users"));
         } finally {
             $this->afterApiCall();
         }
@@ -158,7 +158,7 @@ trait ManagesWhatsAppActions
     {
         $payload = ['request_id' => $requestId];
 
-        return $this->deliver($payload, fn (): ResponseInterface => $this->client->get("/whatsapp/{$requestId}"));
+        return $this->deliver($payload, fn (): ResponseInterface => $this->client()->get("/whatsapp/{$requestId}"));
     }
 
     /**
@@ -170,7 +170,7 @@ trait ManagesWhatsAppActions
     {
         $payload = ['from' => $from, 'to' => $to];
 
-        return $this->deliver($payload, fn (): ResponseInterface => $this->client->get('/whatsapp_logs', $payload));
+        return $this->deliver($payload, fn (): ResponseInterface => $this->client()->get('/whatsapp_logs', $payload));
     }
 
     /**
@@ -182,7 +182,7 @@ trait ManagesWhatsAppActions
     {
         $payload = ['from' => $from, 'to' => $to];
 
-        return $this->deliver($payload, fn (): ResponseInterface => $this->client->get('/whatsapp_summary', $payload));
+        return $this->deliver($payload, fn (): ResponseInterface => $this->client()->get('/whatsapp_summary', $payload));
     }
 
     /**
@@ -194,7 +194,7 @@ trait ManagesWhatsAppActions
     {
         $payload = ['file_path' => $filePath, 'type' => $type, 'messaging_product' => 'whatsapp'];
 
-        return $this->deliver($payload, fn (): ResponseInterface => $this->client->upload("/whatsapp/{$this->version}/{$this->defaultPhoneNumberId}/media", $filePath, [
+        return $this->deliver($payload, fn (): ResponseInterface => $this->client()->upload("/whatsapp/{$this->version}/{$this->defaultPhoneNumberId}/media", $filePath, [
             'type' => $type,
             'messaging_product' => 'whatsapp',
         ]));

@@ -41,10 +41,6 @@ trait ManagesAccount
      */
     public function dltManager(DltManagerType $type): ResponseInterface
     {
-        if (empty($this->config->apiKey)) {
-            throw new Fast2smsException('Fast2sms API Key is not configured.');
-        }
-
         return $this->executeApiCall(['type' => $type->value], '/dlt_manager');
     }
 }

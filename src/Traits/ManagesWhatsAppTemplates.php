@@ -73,9 +73,9 @@ trait ManagesWhatsAppTemplates
         $method = mb_strtolower($method);
 
         return $this->deliver($data, fn (): ResponseInterface => match ($method) {
-            'get' => $this->client->get($url, $data),
-            'post' => $this->client->post($url, $data),
-            'delete' => $this->client->delete($url, $data),
+            'get' => $this->client()->get($url, $data),
+            'post' => $this->client()->post($url, $data),
+            'delete' => $this->client()->delete($url, $data),
             default => throw new InvalidArgumentException("Unsupported method: {$method}"),
         });
     }

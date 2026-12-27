@@ -24,7 +24,7 @@ trait ManagesSmsValidation
      */
     protected function validateForRoute(): void
     {
-        $this->assertNotEmpty($this->config->apiKey, 'Fast2sms API Key is not configured. Please set FAST2SMS_API_KEY in your .env file.');
+        $this->ensureApiKeyConfigured();
         $this->assertNotEmpty($this->numbers, 'Recipient number(s) are required. Use ->to().');
 
         match ($this->route) {

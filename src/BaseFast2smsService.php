@@ -17,6 +17,7 @@ use Shakil\Fast2sms\Events\SmsFailed;
 use Shakil\Fast2sms\Events\SmsSent;
 use Shakil\Fast2sms\Events\WhatsAppFailed;
 use Shakil\Fast2sms\Events\WhatsAppSent;
+use Shakil\Fast2sms\Exceptions\ConfigurationException;
 use Shakil\Fast2sms\Traits\HandlesFaking;
 
 /**
@@ -66,7 +67,32 @@ abstract class BaseFast2smsService
      */
     protected function executeApiCall(array $payload = [], string $path = '/bulkV2'): ResponseInterface
     {
-        return $this->client->post($path, $payload);
+        return $this->client()->post($path, $payload);
+    }
+
+    /**
+     * The API client, once the settings it needs are known to be present.
+     *
+     * @throws ConfigurationException
+     */
+    protected function client(): ClientInterface
+    {
+        $this->ensureApiKeyConfigured();
+
+        return $this->client;
+    }
+
+    /**
+     * Checked on use rather than at boot, so a fresh install can still run
+     * Composer and Artisan before the key is set.
+     *
+     * @throws ConfigurationException
+     */
+    protected function ensureApiKeyConfigured(): void
+    {
+        if ($this->config->apiKey === '' && $this->config->driver === 'api' && ! self::isFaking()) {
+            throw ConfigurationException::missingApiKey();
+        }
     }
 
     /**
@@ -91,13 +117,15 @@ abstract class BaseFast2smsService
      */
     protected function sendingClient(string $path, array $payload): ClientInterface
     {
-        if (! $this->client instanceof SupportsDuplicateKeyInterface) {
-            return $this->client;
+        $client = $this->client();
+
+        if (! $client instanceof SupportsDuplicateKeyInterface) {
+            return $client;
         }
 
         $sendId = $this->sendId ?? (string) Str::uuid();
 
-        return $this->client->withDuplicateKey(hash('sha256', $sendId . '|' . $path . '|' . json_encode($payload)));
+        return $client->withDuplicateKey(hash('sha256', $sendId . '|' . $path . '|' . json_encode($payload)));
     }
 
     /**

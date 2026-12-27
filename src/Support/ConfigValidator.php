@@ -35,9 +35,24 @@ final class ConfigValidator
      */
     public static function validate(array $config): void
     {
+        self::validateForBoot($config);
+        self::validateApiKey($config);
+    }
+
+    /**
+     * Validate everything that can be wrong before the package is used.
+     *
+     * A missing API key is left out: it is normal while installing, and
+     * throwing for it would stop Composer and every Artisan command.
+     *
+     * @param array<string, mixed> $config
+     *
+     * @throws ConfigurationException
+     */
+    public static function validateForBoot(array $config): void
+    {
         self::validateBaseUrl($config);
         self::validateDriver($config);
-        self::validateApiKey($config);
         self::validateTimeout($config);
         self::validateWhatsApp($config);
     }
@@ -88,9 +103,7 @@ final class ConfigValidator
     private static function validateApiKey(array $config): void
     {
         if (($config['driver'] ?? null) === 'api' && empty($config['api_key'])) {
-            throw new ConfigurationException(
-                'Fast2sms API Key is not configured. Please set FAST2SMS_API_KEY in your .env file.',
-            );
+            throw ConfigurationException::missingApiKey();
         }
     }
 

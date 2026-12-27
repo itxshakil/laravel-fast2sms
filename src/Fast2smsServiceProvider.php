@@ -15,8 +15,15 @@ use Shakil\Fast2sms\Console\Commands\GenerateIdeHelper;
 use Shakil\Fast2sms\Console\Commands\ListEvents;
 use Shakil\Fast2sms\Console\Commands\MonitorSmsBalance;
 use Shakil\Fast2sms\Console\Commands\WhatsAppWabaDetails;
+use Shakil\Fast2sms\Contracts\AccountManagerInterface;
 use Shakil\Fast2sms\Contracts\ClientInterface;
+use Shakil\Fast2sms\Contracts\Fast2smsInterface;
+use Shakil\Fast2sms\Contracts\SmsSenderInterface;
 use Shakil\Fast2sms\Contracts\WebhookHandlerInterface;
+use Shakil\Fast2sms\Contracts\WebhookManagerInterface;
+use Shakil\Fast2sms\Contracts\WhatsAppAccountInterface;
+use Shakil\Fast2sms\Contracts\WhatsAppInterface;
+use Shakil\Fast2sms\Contracts\WhatsAppTemplateInterface;
 use Shakil\Fast2sms\DataTransferObjects\Fast2smsConfig;
 use Shakil\Fast2sms\Exceptions\Fast2smsException;
 use Shakil\Fast2sms\Support\ConfigValidator;
@@ -27,6 +34,27 @@ use Shakil\Fast2sms\Webhooks\WebhookHandler;
  */
 class Fast2smsServiceProvider extends ServiceProvider
 {
+    /**
+     * The classes and contracts each service can be injected as.
+     *
+     * @var array<string, list<class-string>>
+     */
+    private const array ALIASES = [
+        'fast2sms' => [
+            Fast2sms::class,
+            Fast2smsInterface::class,
+            SmsSenderInterface::class,
+            AccountManagerInterface::class,
+            WebhookManagerInterface::class,
+        ],
+        'fast2sms.whatsapp' => [
+            WhatsApp::class,
+            WhatsAppInterface::class,
+            WhatsAppAccountInterface::class,
+            WhatsAppTemplateInterface::class,
+        ],
+    ];
+
     /**
      * Register any application services.
      */
@@ -54,15 +82,23 @@ class Fast2smsServiceProvider extends ServiceProvider
             );
         });
 
-        $this->app->singleton('fast2sms', fn ($app): Fast2sms => new Fast2sms(
+        // Scoped, not singleton: the fluent builders hold state, which must not
+        // carry over to the next queued job or Octane request.
+        $this->app->scoped('fast2sms', fn ($app): Fast2sms => new Fast2sms(
             $app->make(ClientInterface::class),
             Fast2smsConfig::fromArray($app['config']['fast2sms']),
         ));
 
-        $this->app->singleton('fast2sms.whatsapp', fn ($app): WhatsApp => new WhatsApp(
+        $this->app->scoped('fast2sms.whatsapp', fn ($app): WhatsApp => new WhatsApp(
             $app->make(ClientInterface::class),
             Fast2smsConfig::fromArray($app['config']['fast2sms']),
         ));
+
+        foreach (self::ALIASES as $service => $contracts) {
+            foreach ($contracts as $contract) {
+                $this->app->alias($service, $contract);
+            }
+        }
 
         $this->app->singleton(WebhookHandlerInterface::class, WebhookHandler::class);
 
@@ -82,7 +118,7 @@ class Fast2smsServiceProvider extends ServiceProvider
     public function boot(): void
     {
         if (! $this->app->runningUnitTests()) {
-            ConfigValidator::validate($this->app['config']['fast2sms']);
+            ConfigValidator::validateForBoot($this->app['config']['fast2sms']);
         }
 
         if ($this->app->runningInConsole()) {
@@ -120,7 +156,7 @@ class Fast2smsServiceProvider extends ServiceProvider
     #[Override]
     public function provides(): array
     {
-        return ['fast2sms', 'fast2sms.whatsapp', WebhookHandlerInterface::class];
+        return [...array_keys(self::ALIASES), ...array_merge(...array_values(self::ALIASES)), WebhookHandlerInterface::class];
     }
 
     /**

@@ -15,7 +15,7 @@ trait ManagesWhatsAppAccount
      *
      * @throws Throwable
      */
-    public function getWabaDetails(string $type = 'sender'): WhatsAppResponse
+    public function getWabaDetails(string $type = 'number'): WhatsAppResponse
     {
         $payload = [
             'authorization' => $this->config->apiKey,
@@ -23,7 +23,7 @@ trait ManagesWhatsAppAccount
         ];
 
         try {
-            return new WhatsAppResponse($this->client->get('/dlt_manager/whatsapp', $payload)->getRawData());
+            return new WhatsAppResponse($this->client()->get('/dlt_manager/whatsapp', $payload)->getRawData());
         } catch (Throwable $e) {
             if (config('fast2sms.events.enabled', true)) {
                 event(new WhatsAppFailed($payload, $e));
@@ -42,7 +42,7 @@ trait ManagesWhatsAppAccount
         $payload = [];
 
         try {
-            return new WhatsAppResponse($this->client->get("/whatsapp/{$this->version}/{$this->defaultPhoneNumberId}/whatsapp_business_profile")->getRawData());
+            return new WhatsAppResponse($this->client()->get("/whatsapp/{$this->version}/{$this->defaultPhoneNumberId}/whatsapp_business_profile")->getRawData());
         } catch (Throwable $e) {
             if (config('fast2sms.events.enabled', true)) {
                 event(new WhatsAppFailed($payload, $e));
@@ -61,7 +61,7 @@ trait ManagesWhatsAppAccount
     public function updateBusinessProfile(array $profile): WhatsAppResponse
     {
         try {
-            return new WhatsAppResponse($this->client->post("/whatsapp/{$this->version}/{$this->defaultPhoneNumberId}/whatsapp_business_profile", $profile)->getRawData());
+            return new WhatsAppResponse($this->client()->post("/whatsapp/{$this->version}/{$this->defaultPhoneNumberId}/whatsapp_business_profile", $profile)->getRawData());
         } catch (Throwable $e) {
             if (config('fast2sms.events.enabled', true)) {
                 event(new WhatsAppFailed($profile, $e));
@@ -80,7 +80,7 @@ trait ManagesWhatsAppAccount
         $payload = [];
 
         try {
-            return new WhatsAppResponse($this->client->get("/whatsapp/{$this->version}/{$this->defaultWabaId}/phone_numbers")->getRawData());
+            return new WhatsAppResponse($this->client()->get("/whatsapp/{$this->version}/{$this->defaultWabaId}/phone_numbers")->getRawData());
         } catch (Throwable $e) {
             if (config('fast2sms.events.enabled', true)) {
                 event(new WhatsAppFailed($payload, $e));
@@ -100,7 +100,7 @@ trait ManagesWhatsAppAccount
         $payload = ['phone_number_id' => $phoneNumberId];
 
         try {
-            return new WhatsAppResponse($this->client->get("/whatsapp/{$this->version}/{$phoneNumberId}")->getRawData());
+            return new WhatsAppResponse($this->client()->get("/whatsapp/{$this->version}/{$phoneNumberId}")->getRawData());
         } catch (Throwable $e) {
             if (config('fast2sms.events.enabled', true)) {
                 event(new WhatsAppFailed($payload, $e));
@@ -120,7 +120,7 @@ trait ManagesWhatsAppAccount
         $payload = ['waba_id' => $wabaId];
 
         try {
-            return new WhatsAppResponse($this->client->get("/whatsapp/{$this->version}/{$wabaId}")->getRawData());
+            return new WhatsAppResponse($this->client()->get("/whatsapp/{$this->version}/{$wabaId}")->getRawData());
         } catch (Throwable $e) {
             if (config('fast2sms.events.enabled', true)) {
                 event(new WhatsAppFailed($payload, $e));

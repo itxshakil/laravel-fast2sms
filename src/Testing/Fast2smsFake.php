@@ -74,6 +74,7 @@ class Fast2smsFake
     {
         $fake = $this;
 
+        app()->instance(self::class, $this);
         app()->instance(
             WebhookHandlerInterface::class,
             new RecordingWebhookHandler(app()->make(WebhookHandler::class), $this),
