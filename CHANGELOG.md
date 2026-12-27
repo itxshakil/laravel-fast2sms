@@ -7,6 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-27
+
+Makes queued sending work, stops duplicate WhatsApp messages, matches the current Fast2SMS docs, and adds Smart OTP, delivery reports and a setup checker.
+See [Upgrading to v2.4.0](UPGRADING.md#upgrading-to-v240) before you deploy: old crashed jobs in `failed_jobs` will really send if you retry them.
+
+### Added
+
+- **Smart OTP:** `sendOtp()`, `verifyOtp()`, `resendOtp()` and the `Fast2smsOtp` validation rule, with limits per number and per visitor.
+- **Delivery and cost:** `deliveryReport()`, `smsLogs()`, `smsSummary()`, `udf()` and `withDetails()`.
+- **`fast2sms:doctor`** checks the setup and says what to fix, without sending anything.
+- **`Fast2smsPhone::single()`** accepts exactly one number, for public forms.
+- `sendNow()` sends right away while queuing is on, and `isQueued()` tells whether a message went to the queue.
+- Config keys `otp.*`, `whatsapp.language` and `balance_threshold`.
+
+### Changed
+
+- `queue.enabled`, `queue.connection`, `queue.name` and `queue.tries` now take effect.
+- `dlt_manual` needs the full approved text in `message()`. The template and entity IDs are optional.
+- WhatsApp text and media messages use the `/whatsapp/{version}/{phone_number_id}/messages` endpoint, and `dltManager()` uses `GET`.
+- The dedup guard, throttle and balance gate also apply to WhatsApp templates.
+- A missing API key is reported when it is first used, not at boot.
+- `ResponseFactory::make()` no longer fires events. The service that sent the request does.
+
+### Deprecated
+
+- `otp()`, `otpQueue()` and `SmsRoute::OTP`, because Fast2SMS [discontinued that API](https://www.fast2sms.com/help/otp-sms-kyc/). They will be removed in v3.0.0.
+
+### Fixed
+
+- Queued SMS and WhatsApp messages crashed in the worker.
+- WhatsApp messages could be posted up to three times when Fast2SMS sent its documented reply. Retries now share a duplicate key.
+- `dlt()` and `dltQueue()` sent an empty `message` instead of the Message ID.
+- `schedule()` sent a date format Fast2SMS does not document.
+- The dedup guard blocked different messages to the same number.
+- A retry sent batches again that had already gone out.
+- Settings such as `flash()` leaked into the next message after an error.
+- Refusals returned with HTTP 200 fired the sent event, and WhatsApp sends fired `SmsSent` as well.
+- Delivery reports for a bulk send overwrote each other, and only the first status in a CleverTap webhook was read.
+- `from()` was ignored on WhatsApp location, reaction and interactive messages.
+- `throttle.store` was ignored.
+- `composer require` and every Artisan command failed until an API key was set.
+- `fast2sms:waba` always crashed.
+- Invalid input throws `ValidationException`, as documented.
+- `Fast2sms::fake()` replies in the documented shapes, so it no longer hides these problems.
+
+### Security
+
+- The API key no longer appears in WhatsApp template URLs, events or `fast2sms_logs`. Consider regenerating it if you used WhatsApp templates.
+
 ## [2.3.0] - 2026-11-03
 
 ### Removed
@@ -241,7 +290,8 @@ Initial public release of the `laravel-fast2sms` package.
 - Input validation and sanitization
 - Rate limiting support
 
-[Unreleased]: https://github.com/itxshakil/laravel-fast2sms/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/itxshakil/laravel-fast2sms/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/itxshakil/laravel-fast2sms/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/itxshakil/laravel-fast2sms/compare/v2.2.1...v2.3.0
 [2.2.1]: https://github.com/itxshakil/laravel-fast2sms/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/itxshakil/laravel-fast2sms/compare/v2.1.1...v2.2.0
