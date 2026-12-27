@@ -177,7 +177,7 @@ use Shakil\Fast2sms\Exceptions\ValidationException;
 try {
     Fast2sms::quick(numbers: '', message: '');
 } catch (ValidationException $e) {
-    echo $e->getMessage(); // "Phone number cannot be empty"
+    echo $e->getMessage(); // "Recipient number(s) are required. Use ->to()."
 }
 ```
 

@@ -16,9 +16,9 @@ use Shakil\Fast2sms\Events\SmsSent;
 use Shakil\Fast2sms\Events\WhatsAppSent;
 use Shakil\Fast2sms\Exceptions\ApiException;
 use Shakil\Fast2sms\Exceptions\DuplicateSendException;
-use Shakil\Fast2sms\Exceptions\Fast2smsException;
 use Shakil\Fast2sms\Exceptions\ServerException;
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
+use Shakil\Fast2sms\Exceptions\ValidationException;
 use Shakil\Fast2sms\Fast2sms;
 use Shakil\Fast2sms\Tests\TestCase;
 use Shakil\Fast2sms\WhatsApp;
@@ -186,7 +186,7 @@ final class SendGuardsTest extends TestCase
         $this->sms()->quick('9123456789', 'Hi');
 
         $this->assertSame(0, Http::recorded()->first()[0]['flash']);
-        $this->assertSame(Fast2smsException::class, $this->thrownBy(fn () => $this->sms()->message('Hi')->send()));
+        $this->assertSame(ValidationException::class, $this->thrownBy(fn () => $this->sms()->message('Hi')->send()));
     }
 
     private function sms(): Fast2sms

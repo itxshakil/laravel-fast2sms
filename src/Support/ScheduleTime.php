@@ -9,7 +9,7 @@ use function checkdate;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
-use Shakil\Fast2sms\Exceptions\Fast2smsException;
+use Shakil\Fast2sms\Exceptions\ValidationException;
 
 /**
  * Converts a schedule time to a format Fast2SMS documents: DD-MM-YYYY-HH-MM
@@ -18,7 +18,7 @@ use Shakil\Fast2sms\Exceptions\Fast2smsException;
 final class ScheduleTime
 {
     /**
-     * @throws Fast2smsException
+     * @throws ValidationException
      */
     public static function format(string|DateTimeInterface $time): string
     {
@@ -48,6 +48,6 @@ final class ScheduleTime
             }
         }
 
-        throw new Fast2smsException('Invalid schedule time. Use DD-MM-YYYY-HH-MM, a Unix timestamp, an ISO 8601 date or a DateTime object.');
+        throw new ValidationException('Invalid schedule time. Use DD-MM-YYYY-HH-MM, a Unix timestamp, an ISO 8601 date or a DateTime object.');
     }
 }

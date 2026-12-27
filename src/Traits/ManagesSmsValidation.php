@@ -11,7 +11,6 @@ use function is_string;
 
 use Shakil\Fast2sms\Contracts\PayloadBuilderInterface;
 use Shakil\Fast2sms\Enums\SmsRoute;
-use Shakil\Fast2sms\Exceptions\Fast2smsException;
 use Shakil\Fast2sms\Exceptions\ValidationException;
 use Shakil\Fast2sms\PayloadBuilders\DltManualPayloadBuilder;
 use Shakil\Fast2sms\PayloadBuilders\DltPayloadBuilder;
@@ -24,7 +23,7 @@ trait ManagesSmsValidation
     /**
      * Validate parameters required for the selected route.
      *
-     * @throws Fast2smsException
+     * @throws ValidationException
      */
     protected function validateForRoute(): void
     {
@@ -157,7 +156,7 @@ trait ManagesSmsValidation
     }
 
     /**
-     * @throws Fast2smsException
+     * @throws ValidationException
      */
     private function validateRetiredOtpRoute(): void
     {
@@ -172,19 +171,19 @@ trait ManagesSmsValidation
     /**
      * Assert that a value is not empty.
      *
-     * @throws Fast2smsException
+     * @throws ValidationException
      */
     private function assertNotEmpty(mixed $value, string $message): void
     {
         if (empty($value)) {
-            throw new Fast2smsException($message);
+            throw new ValidationException($message);
         }
     }
 
     /**
      * Validate parameters for a DLT route message.
      *
-     * @throws Fast2smsException
+     * @throws ValidationException
      */
     private function validateDltParameters(): void
     {
@@ -199,7 +198,7 @@ trait ManagesSmsValidation
      * The template and entity IDs are optional: Fast2SMS fills them in when the
      * template is in DLT Manager, and this package cannot know whether it is.
      *
-     * @throws Fast2smsException
+     * @throws ValidationException
      */
     private function validateDltManualParameters(): void
     {
