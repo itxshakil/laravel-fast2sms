@@ -277,6 +277,7 @@ final class ReviewRegressionTest extends TestCase
         $this->assertTrue($succeeds(['messages' => [['id' => 'wamid.X']]]));
         $this->assertTrue($succeeds(['id' => 'MEDIA_ID']));
         $this->assertTrue($succeeds(['data' => []]));
+        $this->assertTrue($succeeds(['messaging_product' => 'whatsapp', 'block_users' => ['added_users' => [['input' => '919876543210']]]]));
     }
 
     #[Test]

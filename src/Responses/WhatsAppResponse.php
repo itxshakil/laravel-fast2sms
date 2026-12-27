@@ -55,7 +55,7 @@ class WhatsAppResponse extends Fast2smsResponse
 
     /**
      * Meta-format replies carry no success flag. Without one, the reply must hold
-     * what was asked for: a sent message, an ID or data.
+     * what was asked for: a sent message, an ID, data or a block list.
      */
     private function resolveSuccess(): bool
     {
@@ -63,7 +63,7 @@ class WhatsAppResponse extends Fast2smsResponse
 
         if ($flag === null) {
             return ! isset($this->data['error'])
-                && (isset($this->data['messages']) || isset($this->data['id']) || isset($this->data['data']));
+                && array_intersect_key($this->data, array_flip(['messages', 'id', 'data', 'block_users'])) !== [];
         }
 
         return self::toBool($flag) ?? (bool) $flag;

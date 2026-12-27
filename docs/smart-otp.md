@@ -123,13 +123,14 @@ Behind a load balancer or CDN, configure Laravel's trusted proxies, or every vis
 
 The [throttle and balance gate](cost-saving-features.md) also apply when they are on.
 OTPs are always sent right away, even when queuing is on.
-No events are fired and nothing is written to `fast2sms_logs`, so codes and phone numbers stay out of your logs.
+No events are fired and nothing is written to `fast2sms_logs`, so codes and phone numbers stay out of that table.
 
 ---
 
 ## Local Development
 
 With `FAST2SMS_DRIVER=log` no OTP is sent and every code is rejected.
+The request, including the phone number and code, is written to your Laravel log.
 Set a fixed code to log in with:
 
 ```env

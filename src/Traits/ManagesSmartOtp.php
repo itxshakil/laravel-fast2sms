@@ -21,7 +21,7 @@ use Throwable;
 /**
  * Smart OTP: Fast2SMS creates, sends and checks the code.
  *
- * No events are fired, so codes and phone numbers do not end up in logs.
+ * No events are fired, so codes and phone numbers stay out of fast2sms_logs.
  */
 trait ManagesSmartOtp
 {
