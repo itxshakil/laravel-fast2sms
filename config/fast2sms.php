@@ -193,7 +193,7 @@ return [
      * Send-Rate Throttle
      *
      * When enabled, a per-minute counter is maintained in the cache.
-     * Above `max_per_minute`, ThrottleExceededException is thrown.
+     * Above `max_per_minute` (0 = no limit), ThrottleExceededException is thrown.
      */
     'throttle' => [
         'enabled' => env('FAST2SMS_THROTTLE_ENABLED', false),

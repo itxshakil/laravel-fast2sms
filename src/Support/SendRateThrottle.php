@@ -24,6 +24,10 @@ class SendRateThrottle
     {
         $max = (int) config('fast2sms.throttle.max_per_minute', 60);
 
+        if ($max <= 0) {
+            return;
+        }
+
         $limiter = $this->limiter();
 
         // Count first, then compare, so workers that check together cannot all pass.
@@ -31,7 +35,7 @@ class SendRateThrottle
 
         if ($count > $max) {
             $exception = ThrottleExceededException::limitReached($max, $max, $limiter->availableIn(self::THROTTLE_KEY));
-            $exception->backlogDelay = $exception->retryAfter + 60 * intdiv($count - $max - 1, max(1, $max));
+            $exception->backlogDelay = $exception->retryAfter + 60 * intdiv($count - $max - 1, $max);
 
             throw $exception;
         }

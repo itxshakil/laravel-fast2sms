@@ -8,6 +8,9 @@ use Closure;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+
+use function in_array;
+
 use Shakil\Fast2sms\Events\LowBalanceDetected;
 use Shakil\Fast2sms\Exceptions\ApiException;
 use Shakil\Fast2sms\Exceptions\DuplicateSendException;
@@ -129,8 +132,9 @@ trait AppliesSendGuards
         $key = 'fast2sms:dedup:' . $hash;
         $owner = $this->sendId ?? (string) Str::uuid();
 
-        // A job that was interrupted finds its own reservation and carries on.
-        if (! $cache->add($key, $owner, $ttl) && $cache->get($key) !== $owner) {
+        // A job that was interrupted finds its own reservation and carries on. No
+        // owner means it just expired, or the cache store keeps nothing.
+        if (! $cache->add($key, $owner, $ttl) && ! in_array($cache->get($key), [null, $owner], true)) {
             throw DuplicateSendException::detected($hash);
         }
 

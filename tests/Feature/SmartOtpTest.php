@@ -16,6 +16,7 @@ use Shakil\Fast2sms\Contracts\SmartOtpInterface;
 use Shakil\Fast2sms\Enums\SmsRoute;
 use Shakil\Fast2sms\Exceptions\AuthenticationException;
 use Shakil\Fast2sms\Exceptions\ConfigurationException;
+use Shakil\Fast2sms\Exceptions\InsufficientBalanceException;
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
 use Shakil\Fast2sms\Exceptions\ValidationException;
 use Shakil\Fast2sms\Facades\Fast2sms;
@@ -263,6 +264,33 @@ final class SmartOtpTest extends TestCase
         }
 
         Http::assertNothingSent();
+    }
+
+    #[Test]
+    public function the_rule_rejects_a_missing_code_even_without_required(): void
+    {
+        Http::fake();
+
+        foreach ([[], ['code' => ''], ['code' => null]] as $input) {
+            $this->assertTrue(Validator::make(['phone' => '9876543210', ...$input], ['code' => [new Fast2smsOtp('phone')]])->fails());
+        }
+
+        Http::assertNothingSent();
+    }
+
+    #[Test]
+    public function an_otp_stopped_by_another_guard_does_not_use_up_the_limit(): void
+    {
+        config(['fast2sms.otp.limits.per_mobile' => 1, 'fast2sms.balance_gate.enabled' => true]);
+        Http::fake(['*/wallet' => Http::sequence()->push(['return' => true, 'wallet' => '1'])->push(['return' => true, 'wallet' => '500']), '*' => Http::response(self::SENT)]);
+
+        try {
+            $this->sms()->sendOtp('9876543210');
+            $this->fail('The balance gate should stop this.');
+        } catch (InsufficientBalanceException) {
+        }
+
+        $this->assertTrue($this->sms()->sendOtp('9876543210')->isSuccess());
     }
 
     #[Test]

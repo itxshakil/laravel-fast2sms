@@ -2,7 +2,7 @@
 
 ## Upgrading to v2.4.0
 
-Nothing in your code has to change, but some things that did not work before now do.
+Most apps need no code changes, but some things that did not work before now do.
 Check these before you deploy.
 
 ### Queued messages now really go out
@@ -23,6 +23,12 @@ Inspect them with `php artisan queue:failed`, and remove the ones you no longer 
 Fast2SMS has [discontinued the API](https://www.fast2sms.com/help/otp-sms-kyc/) behind `otp()`, `otpQueue()` and `SmsRoute::OTP`.
 They still send the same request and now raise an `E_USER_DEPRECATED` notice.
 Move to [Smart OTP](docs/smart-otp.md) or to `dlt()` with your own approved template.
+
+### DLT Manual needs the full text
+
+Fast2SMS expects the full approved text on the `dlt_manual` route, with every variable already filled in.
+`->message()` is now required there, `->variables()` is not sent, and a message that still contains `{#var#}` throws `ValidationException`.
+The template and entity IDs are now optional.
 
 ### Requests that changed to match the Fast2SMS docs
 

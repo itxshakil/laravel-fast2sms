@@ -16,6 +16,7 @@ use Shakil\Fast2sms\Exceptions\ValidationException;
 use Shakil\Fast2sms\Responses\SmsResponse;
 use Shakil\Fast2sms\Rules\Fast2smsPhone;
 use Shakil\Fast2sms\Support\OtpLimiter;
+use Throwable;
 
 /**
  * Smart OTP: Fast2SMS creates, sends and checks the code.
@@ -92,8 +93,20 @@ trait ManagesSmartOtp
      */
     private function postOtp(string $path, #[SensitiveParameter] array $payload): ResponseInterface
     {
-        (new OtpLimiter())->hit($payload['mobile']);
-        $this->checkLimits();
+        $this->ensureApiKeyConfigured();
+
+        // The OTP limits come first, so a blocked visitor cannot use up the
+        // app-wide throttle or trigger balance lookups.
+        $limiter = new OtpLimiter();
+        $limiter->hit($payload['mobile']);
+
+        try {
+            $this->checkLimits();
+        } catch (Throwable $e) {
+            $limiter->giveBack($payload['mobile']);
+
+            throw $e;
+        }
 
         return $this->sendingClient($path, $payload)->post($path, $payload);
     }

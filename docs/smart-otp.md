@@ -88,6 +88,7 @@ class OtpLoginController
 }
 ```
 
+A missing or empty code fails too, even without `required`.
 `Fast2smsOtp` takes the name of the field that holds the phone number.
 If Fast2SMS cannot be reached, the error is reported and the visitor is asked to try again.
 

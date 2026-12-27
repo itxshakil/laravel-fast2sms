@@ -22,6 +22,12 @@ use Shakil\Fast2sms\Facades\Fast2sms;
 class Fast2smsOtp implements DataAwareRule, ValidationRule
 {
     /**
+     * Laravel skips other rules when a field is missing, which would let a
+     * visitor in without any code.
+     */
+    public bool $implicit = true;
+
+    /**
      * @var array<string, mixed>
      */
     private array $data = [];

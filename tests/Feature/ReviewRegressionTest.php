@@ -24,10 +24,12 @@ use Shakil\Fast2sms\Events\LowBalanceDetected;
 use Shakil\Fast2sms\Events\SmsSent;
 use Shakil\Fast2sms\Exceptions\ApiException;
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
+use Shakil\Fast2sms\Exceptions\ValidationException;
 use Shakil\Fast2sms\Facades\Fast2sms;
 use Shakil\Fast2sms\Jobs\SendSmsJob;
 use Shakil\Fast2sms\Notifications\Messages\SmsMessage;
 use Shakil\Fast2sms\Responses\ResponseFactory;
+use Shakil\Fast2sms\Responses\WhatsAppResponse;
 use Shakil\Fast2sms\Support\OtpLimiter;
 use Shakil\Fast2sms\Support\SendRateThrottle;
 use Shakil\Fast2sms\Tests\TestCase;
@@ -250,6 +252,48 @@ final class ReviewRegressionTest extends TestCase
         Fast2sms::quick('9876543210', 'Hi');
 
         Event::assertDispatchedTimes(SmsSent::class, 1);
+    }
+
+    #[Test]
+    public function dlt_manual_never_sends_an_unfilled_placeholder(): void
+    {
+        Http::fake(['*' => Http::response(self::SMS_OK)]);
+        $send = static fn (string $text) => Fast2sms::to('9876543210')->route(SmsRoute::DLT_MANUAL)->senderId('MYSHOP')->message($text)->variables(['Rahul'])->send();
+
+        $this->assertTrue($send('Dear Rahul, order shipped')->isSuccess());
+
+        $this->expectException(ValidationException::class);
+        $this->expectExceptionMessage('{#var#}');
+        $send('Dear {#var#}, order shipped');
+    }
+
+    #[Test]
+    public function a_whatsapp_reply_without_proof_of_acceptance_is_a_failure(): void
+    {
+        $succeeds = static fn (array $reply): bool => (new WhatsAppResponse($reply))->isSuccess();
+
+        $this->assertFalse($succeeds(['status_code' => 411, 'message' => 'Invalid numbers']));
+        $this->assertFalse($succeeds(['error' => ['message' => 'Bad token'], 'data' => []]));
+        $this->assertTrue($succeeds(['messages' => [['id' => 'wamid.X']]]));
+        $this->assertTrue($succeeds(['id' => 'MEDIA_ID']));
+        $this->assertTrue($succeeds(['data' => []]));
+    }
+
+    #[Test]
+    public function a_throttle_of_zero_means_no_limit(): void
+    {
+        config(['fast2sms.throttle.max_per_minute' => 0]);
+
+        $this->assertSame(5, $this->allowed(static fn () => (new SendRateThrottle())->check()));
+    }
+
+    #[Test]
+    public function the_dedup_guard_lets_sends_through_when_the_cache_stores_nothing(): void
+    {
+        config(['cache.stores.null' => ['driver' => 'null'], 'fast2sms.deduplication.enabled' => true, 'fast2sms.deduplication.store' => 'null']);
+        Http::fake(['*' => Http::response(self::SMS_OK)]);
+
+        $this->assertTrue(Fast2sms::quick('9876543210', 'Hi')->isSuccess());
     }
 
     /**

@@ -202,6 +202,11 @@ trait ManagesSmsValidation
     private function validateDltManualParameters(): void
     {
         $this->assertNotEmpty($this->message, 'The full approved message text is required for DLT Manual. Use ->message().');
+
+        if (str_contains((string) $this->message, '{#')) {
+            throw new ValidationException('DLT Manual does not fill in variables. Replace each {#var#} in the message with its value.');
+        }
+
         $this->assertNotEmpty($this->senderId, 'Sender ID is required for DLT.');
     }
 }

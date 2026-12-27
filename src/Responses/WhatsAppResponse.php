@@ -54,15 +54,16 @@ class WhatsAppResponse extends Fast2smsResponse
     }
 
     /**
-     * Meta-format replies carry no success flag at all, so a reply without one
-     * counts as accepted unless it describes an error.
+     * Meta-format replies carry no success flag. Without one, the reply must hold
+     * what was asked for: a sent message, an ID or data.
      */
     private function resolveSuccess(): bool
     {
         $flag = $this->data['success'] ?? $this->data['status'] ?? $this->data['return'] ?? null;
 
         if ($flag === null) {
-            return ! isset($this->data['error']);
+            return ! isset($this->data['error'])
+                && (isset($this->data['messages']) || isset($this->data['id']) || isset($this->data['data']));
         }
 
         return self::toBool($flag) ?? (bool) $flag;
