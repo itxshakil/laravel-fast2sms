@@ -31,9 +31,9 @@ return [
     |--------------------------------------------------------------------------
     |
     | This defines the default SMS route to use.
-    | Options: 'dlt', 'otp', 'q' (Quick SMS).
+    | Options: 'dlt', 'dlt_manual', 'q' (Quick SMS).
     | 'dlt' is for DLT approved transactional/promotional SMS.
-    | 'otp' is for OTP SMS.
+    | 'dlt_manual' is for DLT SMS where you pass the full approved text.
     | 'q' is for Quick SMS (no DLT, random sender ID, higher cost).
     |
     */
@@ -99,7 +99,8 @@ return [
     | Defaults to the application's default queue connection.
     | Example: FAST2SMS_QUEUE_CONNECTION=redis
     |
-    | name — The queue name to push jobs onto.
+    | name — The queue name to push jobs onto. 'default' means the default
+    | queue of the connection.
     | Example: FAST2SMS_QUEUE_NAME=sms
     |
     | tries — Maximum number of attempts before a job is marked as failed.
@@ -119,7 +120,8 @@ return [
     |--------------------------------------------------------------------------
     |
     | Control whether the package dispatches Laravel events (SmsSent, SmsFailed,
-    | WhatsAppSent, WhatsAppFailed, LowBalanceDetected).
+    | WhatsAppSent, WhatsAppFailed, LowBalanceDetected, MessageDelivered,
+    | MessageFailed).
     |
     | Set FAST2SMS_EVENTS_ENABLED=false to disable all event dispatching,
     | for example, in high-throughput environments where listeners are not needed.
@@ -134,15 +136,15 @@ return [
     | Cost-Saving Features
     |--------------------------------------------------------------------------
     |
-    | These opt-in features reduce wasted API credits. All are disabled by
-    | default and can be enabled via environment variables.
+    | These features reduce wasted API credits. All except recipient
+    | deduplication are off by default. Set them with environment variables.
     |
     */
 
     /*
      * Deduplication / Idempotency Guard
      *
-     * When enabled, a hash of (recipients + message + route) is stored in the
+     * When enabled, a hash of the whole request is stored in the
      * cache for `ttl` seconds. A second identical call within that window throws
      * DuplicateSendException instead of hitting the API again.
      */
@@ -178,7 +180,7 @@ return [
      * Balance Gate
      *
      * When enabled, the wallet balance is checked before every send. If the balance
-     * is below `threshold`, a LowBalanceDetected event is fired. When `abort` is
+     * is at or below `threshold`, a LowBalanceDetected event is fired. When `abort` is
      * true, InsufficientBalanceException is also thrown to prevent the API call.
      */
     'balance_gate' => [
@@ -190,13 +192,50 @@ return [
     /*
      * Send-Rate Throttle
      *
-     * When enabled, a per-minute sliding-window counter is maintained in the cache.
-     * If the counter reaches `max_per_minute`, ThrottleExceededException is thrown.
+     * When enabled, a per-minute counter is maintained in the cache.
+     * Above `max_per_minute` (0 = no limit), ThrottleExceededException is thrown.
      */
     'throttle' => [
         'enabled' => env('FAST2SMS_THROTTLE_ENABLED', false),
         'max_per_minute' => env('FAST2SMS_THROTTLE_MAX', 60),
         'store' => env('FAST2SMS_THROTTLE_STORE', null),
+    ],
+
+    /*
+     * Balance Alert
+     *
+     * The balance in rupees at which the `fast2sms:balance` command warns, when
+     * it is run without --threshold.
+     */
+    'balance_threshold' => env('FAST2SMS_BALANCE_ALERT_THRESHOLD', 1000),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Smart OTP
+    |--------------------------------------------------------------------------
+    |
+    | Used by Fast2sms::sendOtp(), verifyOtp() and resendOtp().
+    |
+    | id     — The OTP ID from Smart OTP > OTP Template List in the Fast2sms panel.
+    | expiry — Minutes until a code expires (1 to 10080).
+    | length — Digits in a generated code (4 to 10).
+    | limits — OTPs allowed per phone number and per visitor IP in the given
+    |          number of minutes. 0 turns a limit off. Many mobile users can
+    |          share one IP, so keep per_ip well above per_mobile.
+    | test_code — The one code the log driver accepts, for local development.
+    |             The api driver ignores it.
+    |
+    */
+    'otp' => [
+        'id' => env('FAST2SMS_OTP_ID'),
+        'expiry' => env('FAST2SMS_OTP_EXPIRY', 15),
+        'length' => env('FAST2SMS_OTP_LENGTH', 6),
+        'test_code' => env('FAST2SMS_OTP_TEST_CODE'),
+        'limits' => [
+            'per_mobile' => env('FAST2SMS_OTP_LIMIT_PER_MOBILE', 5),
+            'per_ip' => env('FAST2SMS_OTP_LIMIT_PER_IP', 30),
+            'minutes' => env('FAST2SMS_OTP_LIMIT_MINUTES', 10),
+        ],
     ],
 
     /*
@@ -211,6 +250,8 @@ return [
         'default_phone_number_id' => env('FAST2SMS_WHATSAPP_PHONE_NUMBER_ID', ''),
         'default_waba_id' => env('FAST2SMS_WHATSAPP_WABA_ID', ''),
         'version' => env('FAST2SMS_WHATSAPP_VERSION', 'v24.0'),
+        // Language code for templates sent with components().
+        'language' => env('FAST2SMS_WHATSAPP_LANGUAGE', 'en_US'),
     ],
 
     /*

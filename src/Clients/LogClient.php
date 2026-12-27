@@ -7,6 +7,7 @@ namespace Shakil\Fast2sms\Clients;
 use Illuminate\Support\Facades\Log;
 use Shakil\Fast2sms\Contracts\ClientInterface;
 use Shakil\Fast2sms\Contracts\ResponseInterface;
+use Shakil\Fast2sms\Enums\ResponseType;
 use Shakil\Fast2sms\Responses\ResponseFactory;
 
 class LogClient implements ClientInterface
@@ -80,6 +81,15 @@ class LogClient implements ClientInterface
             ];
         }
 
-        return ResponseFactory::make($payload, $mockData);
+        if ($path === '/otp/verify') {
+            $testCode = config('fast2sms.otp.test_code');
+
+            // Accepting any code here would let anyone log in as any number.
+            $mockData = $testCode && hash_equals((string) $testCode, (string) ($payload['otp'] ?? ''))
+                ? ['return' => true, 'status_code' => 200, 'message' => 'OTP verified successfully (test code)']
+                : ['return' => false, 'status_code' => 400, 'message' => 'The log driver sends no OTPs. Set FAST2SMS_OTP_TEST_CODE to accept a fixed code.'];
+        }
+
+        return ResponseFactory::make($payload, $mockData, ResponseType::fromPath($path));
     }
 }

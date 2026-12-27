@@ -61,7 +61,7 @@ class ResponseFactoryTest extends TestCase
         $this->assertInstanceOf(WhatsAppResponse::class, $response);
     }
 
-    public function test_it_dispatches_sms_sent_event_when_making_sms_response(): void
+    public function test_it_leaves_events_to_the_service_that_sent_the_request(): void
     {
         Event::fake();
 
@@ -71,7 +71,7 @@ class ResponseFactoryTest extends TestCase
             ResponseType::Sms,
         );
 
-        Event::assertDispatched(SmsSent::class);
+        Event::assertNotDispatched(SmsSent::class);
     }
 
     public function test_it_returns_wallet_balance_response_via_fallback_when_wallet_key_present(): void

@@ -9,9 +9,9 @@ Laravel Fast2SMS dispatches events at key points in the SMS and WhatsApp send li
 | Event | Namespace | When |
 |-------|-----------|------|
 | `SmsSent` | `Shakil\Fast2sms\Events\SmsSent` | After a successful SMS send |
-| `SmsFailed` | `Shakil\Fast2sms\Events\SmsFailed` | When an SMS send throws an exception |
+| `SmsFailed` | `Shakil\Fast2sms\Events\SmsFailed` | When an SMS send throws an exception, or Fast2SMS refuses it |
 | `WhatsAppSent` | `Shakil\Fast2sms\Events\WhatsAppSent` | After a successful WhatsApp send |
-| `WhatsAppFailed` | `Shakil\Fast2sms\Events\WhatsAppFailed` | When a WhatsApp send throws an exception |
+| `WhatsAppFailed` | `Shakil\Fast2sms\Events\WhatsAppFailed` | When a WhatsApp send throws an exception, or Fast2SMS refuses it |
 | `LowBalanceDetected` | `Shakil\Fast2sms\Events\LowBalanceDetected` | When wallet balance drops below threshold |
 | `MessageDelivered` | `Shakil\Fast2sms\Events\MessageDelivered` | When a delivery-status webhook reports a delivered message (see [webhooks.md](./webhooks.md)) |
 | `MessageFailed` | `Shakil\Fast2sms\Events\MessageFailed` | When a delivery-status webhook reports a failed message (see [webhooks.md](./webhooks.md)) |

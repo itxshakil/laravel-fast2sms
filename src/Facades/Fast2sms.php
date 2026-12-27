@@ -11,9 +11,11 @@ use Illuminate\Support\Facades\Facade;
 use Shakil\Fast2sms\Contracts\ResponseInterface;
 use Shakil\Fast2sms\Contracts\WebhookHandlerInterface;
 use Shakil\Fast2sms\Contracts\WhatsAppInterface;
+use Shakil\Fast2sms\Enums\DltManagerType;
 use Shakil\Fast2sms\Enums\SmsLanguage;
 use Shakil\Fast2sms\Enums\SmsRoute;
 use Shakil\Fast2sms\Enums\WhatsAppType;
+use Shakil\Fast2sms\Responses\DeliveryReportResponse;
 use Shakil\Fast2sms\Testing\Fast2smsFake;
 use Shakil\Fast2sms\Testing\RecordedSmsSend;
 use Shakil\Fast2sms\Testing\RecordedWebhook;
@@ -29,13 +31,25 @@ use Shakil\Fast2sms\Testing\RecordedWhatsAppSend;
  * @method static \Shakil\Fast2sms\Fast2sms             variables(array<int|string, mixed> $values)
  * @method static \Shakil\Fast2sms\Fast2sms             flash(bool $flash = true)
  * @method static \Shakil\Fast2sms\Fast2sms             schedule(string|DateTimeInterface $time)
+ * @method static \Shakil\Fast2sms\Fast2sms             udf(string ...$values)
+ * @method static \Shakil\Fast2sms\Fast2sms             withDetails(bool $details = true)
  * @method static \Shakil\Fast2sms\Fast2sms             language(SmsLanguage $language)
  * @method static ResponseInterface                     send()
  * @method static ResponseInterface                     quick(string|array<int, string> $numbers, string $message, ?SmsLanguage $language = null)
  * @method static ResponseInterface                     dlt(string|array<int, string> $numbers, string $templateId, array<int|string, mixed>|string $variablesValues, ?string $senderId = null, ?string $entityId = null)
  * @method static ResponseInterface                     otp(string|array<int, string> $numbers, string $otpValue)
- * @method static ResponseInterface                     checkBalance()
- * @method static ResponseInterface                     dltManager(string $type)
+ * @method static void                                  quickQueue(string|array<int, string> $numbers, string $message, ?SmsLanguage $language = null)
+ * @method static void                                  dltQueue(string|array<int, string> $numbers, string $templateId, array<int|string, mixed>|string $variablesValues, ?string $senderId = null, ?string $entityId = null)
+ * @method static void                                  otpQueue(string|array<int, string> $numbers, string $otpValue)
+ * @method static ResponseInterface                     sendNow()
+ * @method static ResponseInterface                     sendOtp(string $mobile, ?string $otpId = null, ?string $otp = null, ?int $expiry = null, ?int $length = null, array<int, string>|string|null $variables = null)
+ * @method static ResponseInterface                     verifyOtp(string $mobile, string $otp)
+ * @method static ResponseInterface                     resendOtp(string $mobile)
+ * @method static ResponseInterface                     checkBalance(?float $threshold = null)
+ * @method static ResponseInterface                     dltManager(DltManagerType $type)
+ * @method static DeliveryReportResponse                deliveryReport(string $requestId)
+ * @method static DeliveryReportResponse                smsLogs(string|DateTimeInterface $from, string|DateTimeInterface $to, ?int $page = null, ?int $limit = null)
+ * @method static ResponseInterface                     smsSummary(string|DateTimeInterface $from, string|DateTimeInterface $to)
  * @method static WhatsAppInterface                     whatsapp()
  * @method static WhatsAppInterface                     viaWhatsApp(string|array<int, string>|null $to = null)
  * @method static WebhookHandlerInterface               webhook()
@@ -48,6 +62,7 @@ use Shakil\Fast2sms\Testing\RecordedWhatsAppSend;
  * @method static void                                  assertSent(array<string, mixed>|Closure|null $callback = null)
  * @method static void                                  assertNotSent(array<string, mixed>|Closure|null $callback = null)
  * @method static void                                  assertSentTimes(int $count)
+ * @method static void                                  assertOtpSentTo(string $mobile)
  * @method static void                                  assertSmsSent(Closure|null $callback = null)
  * @method static void                                  assertSmsNotSent(Closure|null $callback = null)
  * @method static void                                  assertSmsSentCount(int $count)

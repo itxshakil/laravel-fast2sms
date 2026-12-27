@@ -201,7 +201,7 @@ class SmsChannelTest extends TestCase
         $channel->send($notifiable, $notification);
 
         Fast2sms::assertSent(function ($parameters) {
-            return ($parameters['schedule_time'] ?? null) === '2025-12-31-10-00';
+            return ($parameters['schedule_time'] ?? null) === '31-12-2025-10-00';
         });
     }
 
@@ -221,7 +221,7 @@ class SmsChannelTest extends TestCase
 
         Fast2sms::assertSent(function ($parameters) {
             return ($parameters['entity_id'] ?? null) === 'ENTITY123' &&
-                ($parameters['route'] ?? null) === SmsRoute::DLT->value;
+                ($parameters['route'] ?? null) === SmsRoute::DLT_MANUAL->value;
         });
     }
 }
@@ -351,8 +351,8 @@ class TestEntityIdNotification extends Notification
 {
     public function toSms(mixed $notifiable): SmsMessage
     {
-        return (new SmsMessage)
-            ->withRoute(SmsRoute::DLT)
+        return (new SmsMessage('Approved text'))
+            ->withRoute(SmsRoute::DLT_MANUAL)
             ->template('tmpl_001', ['var1'])
             ->from('SENDER')
             ->entityId('ENTITY123');

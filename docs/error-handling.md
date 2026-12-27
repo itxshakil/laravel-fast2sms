@@ -35,7 +35,7 @@ All package exceptions extend `Fast2smsException`, so a single catch block can h
 | `NetworkException` | Connection timeout, DNS failure | `getPrevious()` |
 | `DuplicateSendException` | Same message sent to same numbers within the deduplication TTL | `getMessage()` |
 | `InsufficientBalanceException` | Wallet balance is below `balance_gate.threshold` | `getMessage()` |
-| `ThrottleExceededException` | More than `throttle.max_per_minute` sends in the sliding window | `getMessage()` |
+| `ThrottleExceededException` | More than `throttle.max_per_minute` sends in the one-minute window | `getMessage()` |
 | `ApiException` | Non-2xx API response (catch-all) | `getMessage()` |
 | `AuthenticationException` | HTTP 401 — invalid/missing API key | `getMessage()` |
 | `RateLimitException` | HTTP 429 — too many requests | `getMessage()` |
@@ -134,7 +134,7 @@ Enable via `FAST2SMS_BALANCE_GATE=true` and `FAST2SMS_BALANCE_THRESHOLD=10` in `
 
 ### `ThrottleExceededException`
 
-Thrown when the number of send calls exceeds `throttle.max_per_minute` within the sliding window.
+Thrown when the number of send calls exceeds `throttle.max_per_minute` in one minute.
 
 ```php
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
@@ -177,7 +177,7 @@ use Shakil\Fast2sms\Exceptions\ValidationException;
 try {
     Fast2sms::quick(numbers: '', message: '');
 } catch (ValidationException $e) {
-    echo $e->getMessage(); // "Phone number cannot be empty"
+    echo $e->getMessage(); // "Recipient number(s) are required. Use ->to()."
 }
 ```
 

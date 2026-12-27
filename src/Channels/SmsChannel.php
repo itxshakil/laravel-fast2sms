@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace Shakil\Fast2sms\Channels;
 
 use BadMethodCallException;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 
 use function is_string;
 
 use Shakil\Fast2sms\Enums\SmsRoute;
 use Shakil\Fast2sms\Exceptions\Fast2smsException;
+use Shakil\Fast2sms\Exceptions\ValidationException;
 use Shakil\Fast2sms\Facades\Fast2sms;
+use Shakil\Fast2sms\Fast2sms as Fast2smsService;
 
 use function sprintf;
 
@@ -55,19 +58,28 @@ class SmsChannel
         $message = $notification->toSms($notifiable);
 
         if (is_string($message)) {
-            Fast2sms::quick($to, $message);
+            $this->dispatch(Fast2sms::to($to)->message($message)->route(SmsRoute::QUICK), $notification);
 
             return;
         }
 
+        if ($message->content === null && $message->templateId === null) {
+            throw ValidationException::emptyMessage();
+        }
+
+        $route = $message->route ?? SmsRoute::tryFrom(config('fast2sms.default_route', '')) ?? SmsRoute::DLT;
+
         $service = Fast2sms::to($message->to ?? $to)
-            ->route($message->route ?? SmsRoute::tryFrom(config('fast2sms.default_route', '')) ?? SmsRoute::DLT)
+            ->route($route)
             ->senderId($message->senderId ?? (string) config('fast2sms.default_sender_id', ''));
 
         if ($message->templateId !== null) {
             $service->templateId($message->templateId)
                 ->variables($message->variables ?? []);
-        } else {
+        }
+
+        // On the DLT route the template is the message, so the text is not sent.
+        if ($message->content !== null && ($message->templateId === null || $route === SmsRoute::DLT_MANUAL)) {
             $service->message($message->content);
         }
 
@@ -87,6 +99,14 @@ class SmsChannel
             $service->entityId($message->entityId);
         }
 
-        $service->send();
+        $this->dispatch($service, $notification);
+    }
+
+    /**
+     * A queued notification already runs in a worker, so it is sent right away.
+     */
+    private function dispatch(Fast2smsService $service, Notification $notification): void
+    {
+        $notification instanceof ShouldQueue ? $service->sendNow() : $service->send();
     }
 }

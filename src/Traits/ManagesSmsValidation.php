@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Shakil\Fast2sms\Traits;
 
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Validator;
+
+use function is_string;
+
 use Shakil\Fast2sms\Contracts\PayloadBuilderInterface;
 use Shakil\Fast2sms\Enums\SmsRoute;
-use Shakil\Fast2sms\Exceptions\Fast2smsException;
 use Shakil\Fast2sms\Exceptions\ValidationException;
+use Shakil\Fast2sms\PayloadBuilders\DltManualPayloadBuilder;
 use Shakil\Fast2sms\PayloadBuilders\DltPayloadBuilder;
 use Shakil\Fast2sms\PayloadBuilders\OtpPayloadBuilder;
 use Shakil\Fast2sms\PayloadBuilders\QuickPayloadBuilder;
@@ -20,17 +22,18 @@ trait ManagesSmsValidation
     /**
      * Validate parameters required for the selected route.
      *
-     * @throws Fast2smsException
+     * @throws ValidationException
      */
     protected function validateForRoute(): void
     {
-        $this->assertNotEmpty($this->config->apiKey, 'Fast2sms API Key is not configured. Please set FAST2SMS_API_KEY in your .env file.');
+        $this->ensureApiKeyConfigured();
         $this->assertNotEmpty($this->numbers, 'Recipient number(s) are required. Use ->to().');
 
         match ($this->route) {
             SmsRoute::QUICK => $this->assertNotEmpty($this->message, 'Message content is required for Quick SMS.'),
-            SmsRoute::DLT, SmsRoute::DLT_MANUAL => $this->validateDltParameters(),
-            SmsRoute::OTP => $this->assertNotEmpty($this->message, 'OTP value is required for OTP SMS.'),
+            SmsRoute::DLT => $this->validateDltParameters(),
+            SmsRoute::DLT_MANUAL => $this->validateDltManualParameters(),
+            SmsRoute::OTP => $this->validateRetiredOtpRoute(),
         };
     }
 
@@ -51,7 +54,38 @@ trait ManagesSmsValidation
             $base,
             $this->resolveBuilder()->build($this),
             $this->scheduleTime ? ['schedule_time' => $this->scheduleTime] : [],
+            $this->trackingPayload(),
         );
+    }
+
+    /**
+     * Give every number its own entry, so de-duplication, batching and
+     * validation also work on "9876543210,9123456789".
+     *
+     * @param  array<int|string, string|int> $numbers
+     * @return array<int, string|int>
+     */
+    protected function splitRecipients(array $numbers): array
+    {
+        $split = [];
+
+        foreach ($numbers as $number) {
+            if (! is_string($number)) {
+                $split[] = $number;
+
+                continue;
+            }
+
+            foreach (explode(',', $number) as $part) {
+                $part = mb_trim($part);
+
+                if ($part !== '') {
+                    $split[] = $part;
+                }
+            }
+        }
+
+        return $split;
     }
 
     /**
@@ -96,9 +130,7 @@ trait ManagesSmsValidation
         $valid = [];
 
         foreach ($numbers as $number) {
-            $v = Validator::make(['number' => (string) $number], ['number' => [new Fast2smsPhone()]]);
-
-            if ($v->fails()) {
+            if (! Fast2smsPhone::isValid((string) $number)) {
                 Log::warning('[Fast2SMS] Stripped invalid recipient number.', ['number' => $number]);
             } else {
                 $valid[] = $number;
@@ -116,35 +148,65 @@ trait ManagesSmsValidation
     {
         return match ($this->route) {
             SmsRoute::QUICK => new QuickPayloadBuilder(),
-            SmsRoute::DLT, SmsRoute::DLT_MANUAL => new DltPayloadBuilder(),
+            SmsRoute::DLT => new DltPayloadBuilder(),
+            SmsRoute::DLT_MANUAL => new DltManualPayloadBuilder(),
             SmsRoute::OTP => new OtpPayloadBuilder(),
         };
     }
 
     /**
+     * @throws ValidationException
+     */
+    private function validateRetiredOtpRoute(): void
+    {
+        trigger_error(
+            '[Fast2SMS] Fast2SMS has discontinued the API behind otp() and the "otp" route; use sendOtp() or an approved DLT template instead. Will be removed in v3.0.0.',
+            E_USER_DEPRECATED,
+        );
+
+        $this->assertNotEmpty($this->message, 'OTP value is required for OTP SMS.');
+    }
+
+    /**
      * Assert that a value is not empty.
      *
-     * @throws Fast2smsException
+     * @throws ValidationException
      */
     private function assertNotEmpty(mixed $value, string $message): void
     {
         if (empty($value)) {
-            throw new Fast2smsException($message);
+            throw new ValidationException($message);
         }
     }
 
     /**
      * Validate parameters for a DLT route message.
      *
-     * @throws Fast2smsException
+     * @throws ValidationException
      */
     private function validateDltParameters(): void
     {
         $this->assertNotEmpty($this->templateId, 'Template ID is required for DLT.');
         $this->assertNotEmpty($this->variablesValues, 'Variables values are required for DLT.');
         $this->assertNotEmpty($this->senderId, 'Sender ID is required for DLT.');
-        if ($this->route === SmsRoute::DLT_MANUAL) {
-            $this->assertNotEmpty($this->entityId, 'Entity ID is required for DLT.');
+    }
+
+    /**
+     * Validate parameters for a DLT Manual message.
+     *
+     * The template and entity IDs are optional: Fast2SMS fills them in when the
+     * template is in DLT Manager, and this package cannot know whether it is.
+     *
+     * @throws ValidationException
+     */
+    private function validateDltManualParameters(): void
+    {
+        $this->assertNotEmpty($this->message, 'The full approved message text is required for DLT Manual. Use ->message().');
+
+        if (str_contains((string) $this->message, '{#')) {
+            throw new ValidationException('DLT Manual does not fill in variables. Replace each {#var#} in the message with its value.');
         }
+
+        $this->assertNotEmpty($this->senderId, 'Sender ID is required for DLT.');
     }
 }

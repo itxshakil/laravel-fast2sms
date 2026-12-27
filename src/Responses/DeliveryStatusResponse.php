@@ -10,7 +10,7 @@ use Shakil\Fast2sms\Contracts\ResponseInterface;
 use Shakil\Fast2sms\Enums\DeliveryStatus;
 
 /**
- * Typed value object wrapping a Fast2sms delivery-status (DLR) webhook payload.
+ * One message's delivery status, from a webhook or a delivery report.
  *
  * Unlike API responses, an inbound webhook payload has no `return`/`success`
  * key, so this response implements {@see ResponseInterface} directly instead of
@@ -64,6 +64,14 @@ final readonly class DeliveryStatusResponse implements ResponseInterface
         return self::string($this->data, 'status_description')
             ?? self::string($this->data, 'description')
             ?? $this->failureReason;
+    }
+
+    /**
+     * The value attached to the message with udf(), numbered 1 to 3.
+     */
+    public function udf(int $number): ?string
+    {
+        return self::string($this->data, "udf{$number}");
     }
 
     /**

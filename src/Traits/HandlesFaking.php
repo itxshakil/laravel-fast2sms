@@ -41,6 +41,7 @@ trait HandlesFaking
     public static function stopFaking(): void
     {
         self::$fake = null;
+        app()->forgetInstance(Fast2smsFake::class);
     }
 
     /**
@@ -63,6 +64,15 @@ trait HandlesFaking
     {
         self::ensureFaking();
         self::$fake->assertNotSent($callback);
+    }
+
+    /**
+     * @throws Fast2smsException
+     */
+    public static function assertOtpSentTo(string $mobile): void
+    {
+        self::ensureFaking();
+        self::$fake->assertOtpSentTo($mobile);
     }
 
     /**
@@ -294,6 +304,17 @@ trait HandlesFaking
     {
         self::ensureFaking();
         self::$fake->assertMessageFailed($requestId);
+    }
+
+    /**
+     * Whether the current application is using the fake.
+     *
+     * Asks the container, not the static property, because the property
+     * outlives the application that a test created it for.
+     */
+    protected static function isFaking(): bool
+    {
+        return app()->bound(Fast2smsFake::class);
     }
 
     /**

@@ -108,7 +108,7 @@ class WhatsAppServiceTest extends TestCase
     public function test_send_text_returns_whatsapp_response(): void
     {
         Http::fake([
-            '*/whatsapp-session' => Http::response([
+            '*/whatsapp/*/messages' => Http::response([
                 'return' => true,
                 'success' => true,
                 'message' => 'Sent',
@@ -124,7 +124,7 @@ class WhatsAppServiceTest extends TestCase
     public function test_send_image_returns_whatsapp_response(): void
     {
         Http::fake([
-            '*/whatsapp-session' => Http::response([
+            '*/whatsapp/*/messages' => Http::response([
                 'return' => true,
                 'success' => true,
                 'message' => 'Sent',
@@ -140,7 +140,7 @@ class WhatsAppServiceTest extends TestCase
     public function test_send_document_returns_whatsapp_response(): void
     {
         Http::fake([
-            '*/whatsapp-session' => Http::response([
+            '*/whatsapp/*/messages' => Http::response([
                 'return' => true,
                 'success' => true,
                 'message' => 'Sent',
@@ -208,7 +208,7 @@ class WhatsAppServiceTest extends TestCase
     public function test_fluent_chain_to_body_send(): void
     {
         Http::fake([
-            '*/whatsapp-session' => Http::response([
+            '*/whatsapp/*/messages' => Http::response([
                 'return' => true,
                 'success' => true,
                 'message' => 'Sent',

@@ -16,6 +16,7 @@ class LogWhatsAppSent
         }
 
         Fast2smsLog::create([
+            'request_id' => $event->response->requestId,
             'payload' => $event->payload,
             'response' => $event->response->getRawData(),
             'is_success' => true,

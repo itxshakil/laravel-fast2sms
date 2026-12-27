@@ -63,17 +63,19 @@ namespace Shakil\Fast2sms\Facades {
     use Closure;
     use DateTimeInterface;
     use Illuminate\Support\Collection;
+    use Shakil\Fast2sms\Contracts\ResponseInterface;
+    use Shakil\Fast2sms\Contracts\WebhookHandlerInterface;
     use Shakil\Fast2sms\Contracts\WhatsAppInterface;
-    use Shakil\Fast2sms\DataTransferObjects\SmsParameters;
-    use Shakil\Fast2sms\DataTransferObjects\WhatsAppParameters;
+    use Shakil\Fast2sms\Enums\DltManagerType;
     use Shakil\Fast2sms\Enums\SmsLanguage;
     use Shakil\Fast2sms\Enums\SmsRoute;
     use Shakil\Fast2sms\Enums\WhatsAppType;
-    use Shakil\Fast2sms\Exceptions\Fast2smsException;
+    use Shakil\Fast2sms\Responses\DeliveryReportResponse;
     use Shakil\Fast2sms\Responses\Fast2smsResponse;
     use Shakil\Fast2sms\Responses\WalletBalanceResponse;
     use Shakil\Fast2sms\Testing\Fast2smsFake;
     use Shakil\Fast2sms\Testing\RecordedSmsSend;
+    use Shakil\Fast2sms\Testing\RecordedWebhook;
     use Shakil\Fast2sms\Testing\RecordedWhatsAppSend;
 
     /**
@@ -108,6 +110,12 @@ namespace Shakil\Fast2sms\Facades {
         /** Schedule the SMS for a future time. */
         public static function schedule(string|DateTimeInterface $time): \Shakil\Fast2sms\Fast2sms {}
 
+        /** Attach up to three values that the delivery webhook returns. */
+        public static function udf(string ...$values): \Shakil\Fast2sms\Fast2sms {}
+
+        /** Ask Fast2SMS to include the cost in its reply. */
+        public static function withDetails(bool $details = true): \Shakil\Fast2sms\Fast2sms {}
+
         /** Set the message language. */
         public static function language(SmsLanguage $language): \Shakil\Fast2sms\Fast2sms {}
 
@@ -120,14 +128,44 @@ namespace Shakil\Fast2sms\Facades {
         /** Send a DLT SMS. */
         public static function dlt(string|array $numbers, string $templateId, array|string $variablesValues, ?string $senderId = null, ?string $entityId = null): Fast2smsResponse {}
 
-        /** Send an OTP SMS. */
+        /** Queue a quick SMS. */
+        public static function quickQueue(string|array $numbers, string $message, ?SmsLanguage $language = null): void {}
+
+        /** Queue a DLT SMS. */
+        public static function dltQueue(string|array $numbers, string $templateId, array|string $variablesValues, ?string $senderId = null, ?string $entityId = null): void {}
+
+        /** Send the SMS without queueing it. */
+        public static function sendNow(): ResponseInterface {}
+
+        /** Send a Smart OTP to one number. */
+        public static function sendOtp(string $mobile, ?string $otpId = null, ?string $otp = null, ?int $expiry = null, ?int $length = null, array|string|null $variables = null): ResponseInterface {}
+
+        /** Check a Smart OTP code. */
+        public static function verifyOtp(string $mobile, string $otp): ResponseInterface {}
+
+        /** Send the last Smart OTP again. */
+        public static function resendOtp(string $mobile): ResponseInterface {}
+
+        /** Read the delivery report of one send. */
+        public static function deliveryReport(string $requestId): DeliveryReportResponse {}
+
+        /** Read the SMS log of a period. */
+        public static function smsLogs(string|DateTimeInterface $from, string|DateTimeInterface $to, ?int $page = null, ?int $limit = null): DeliveryReportResponse {}
+
+        /** Read the SMS totals of a period. */
+        public static function smsSummary(string|DateTimeInterface $from, string|DateTimeInterface $to): ResponseInterface {}
+
+        /** Queue an OTP SMS. @deprecated Use sendOtp(). */
+        public static function otpQueue(string|array $numbers, string $otpValue): void {}
+
+        /** Send an OTP SMS. @deprecated Use sendOtp(). */
         public static function otp(string|array $numbers, string $otpValue): Fast2smsResponse {}
 
         /** Check wallet balance. */
-        public static function checkBalance(): WalletBalanceResponse {}
+        public static function checkBalance(?float $threshold = null): WalletBalanceResponse {}
 
         /** Get DLT manager details. */
-        public static function dltManager(string $type): Fast2smsResponse {}
+        public static function dltManager(DltManagerType $type): Fast2smsResponse {}
 
         /** Get the WhatsApp service instance. */
         public static function whatsapp(): WhatsAppInterface {}
@@ -135,7 +173,10 @@ namespace Shakil\Fast2sms\Facades {
         /** Get the WhatsApp service instance with a recipient pre-set. */
         public static function viaWhatsApp(string|array|null $to = null): WhatsAppInterface {}
 
-        /** Enable queued sending. */
+        /** Access the delivery-status webhook handler. */
+        public static function webhook(): WebhookHandlerInterface {}
+
+        /** Queue the message. */
         public static function queue(): void {}
 
         /** Set the queue connection for the next send. */
@@ -156,6 +197,16 @@ namespace Shakil\Fast2sms\Facades {
         public static function assertSent(array|Closure|null $callback = null): void {}
         public static function assertNotSent(array|Closure|null $callback = null): void {}
         public static function assertSentTimes(int $count): void {}
+        public static function assertOtpSentTo(string $mobile): void {}
+        public static function assertWebhookHandled(?Closure $callback = null): void {}
+        public static function assertWebhookNotHandled(?Closure $callback = null): void {}
+        public static function assertWebhookHandledCount(int $count): void {}
+        public static function assertMessageDelivered(?string $requestId = null): void {}
+        public static function assertMessageFailed(?string $requestId = null): void {}
+
+        /** @return list<RecordedWebhook> */
+        public static function handledWebhooks(): array {}
+
         public static function assertSmsSent(?Closure $callback = null): void {}
         public static function assertSmsNotSent(?Closure $callback = null): void {}
         public static function assertSmsSentCount(int $count): void {}

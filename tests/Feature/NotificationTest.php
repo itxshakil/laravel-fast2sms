@@ -48,7 +48,7 @@ class NotificationTest extends TestCase
     public function it_can_send_whatsapp_notification(): void
     {
         Http::fake([
-            '*/whatsapp-session' => Http::response(['success' => true, 'message' => 'WhatsApp sent'], 200),
+            '*/whatsapp/*/messages' => Http::response(['success' => true, 'message' => 'WhatsApp sent'], 200),
         ]);
 
         $notifiable = new TestNotifiable();
@@ -57,7 +57,7 @@ class NotificationTest extends TestCase
         $notifiable->notify($notification);
 
         Http::assertSent(function ($request) {
-            return $request->url() === 'https://www.fast2sms.com/dev/whatsapp-session'
+            return $request->url() === 'https://www.fast2sms.com/dev/whatsapp/v24.0/123456/messages'
                 && $request['to'] === '919876543210'
                 && $request['type'] === 'text'
                 && $request['text']['body'] === 'Test WhatsApp Notification';

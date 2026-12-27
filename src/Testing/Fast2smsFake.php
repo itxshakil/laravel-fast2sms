@@ -9,12 +9,15 @@ use Closure;
 use function count;
 
 use DateTimeImmutable;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 use function in_array;
 use function is_array;
+use function is_string;
 
 use PHPUnit\Framework\Assert;
 use Shakil\Fast2sms\Contracts\WebhookHandlerInterface;
@@ -62,6 +65,18 @@ class Fast2smsFake
      */
     private array $recordedWebhooks = [];
 
+    /**
+     * Numbers an OTP was sent or resent to.
+     *
+     * @var list<string>
+     */
+    private array $otpNumbers = [];
+
+    /**
+     * The only code verifyOtp() accepts. Null accepts any.
+     */
+    private ?string $acceptedOtp = null;
+
     public function __construct()
     {
         $this->sentMessages = collect();
@@ -74,6 +89,7 @@ class Fast2smsFake
     {
         $fake = $this;
 
+        app()->instance(self::class, $this);
         app()->instance(
             WebhookHandlerInterface::class,
             new RecordingWebhookHandler(app()->make(WebhookHandler::class), $this),
@@ -103,31 +119,29 @@ class Fast2smsFake
                     }
                 }
 
+                $path = parse_url((string) $request->url(), PHP_URL_PATH) ?: '';
+
                 // Normalise payload keys to avoid issues with different API formats
                 if (isset($payload['to']) && ! isset($payload['numbers'])) {
                     $payload['numbers'] = $payload['to'];
+                }
+                if (($payload['route'] ?? null) === SmsRoute::DLT->value && ! isset($payload['template_id'])) {
+                    $payload['template_id'] = $payload['message'] ?? null;
+                }
+                // A META-format request names its sender in the path.
+                if (preg_match('~/([^/]+)/messages$~D', $path, $match) === 1) {
+                    $payload['phone_number_id'] ??= $match[1];
                 }
                 if (isset($payload['phone_number_id']) && ! isset($payload['sender_id'])) {
                     $payload['sender_id'] = $payload['phone_number_id'];
                 }
 
-                $path = parse_url((string) $request->url(), PHP_URL_PATH) ?? '';
-                $fake->recordMessage($payload, $path);
-
-                $responseBody = [
-                    'return' => true,
-                    'success' => true,
-                    'status' => true,
-                    'message' => 'Message sent successfully (faked).',
-                ];
-
-                if (str_contains($path, 'whatsapp-waba') || str_contains($path, 'dlt_manager/whatsapp')) {
-                    $responseBody['data'] = [['id' => 'mock_id']];
-                } elseif (str_contains($path, 'media')) {
-                    $responseBody['id'] = 'MEDIA_ID';
+                // Lookups are not messages. The balance gate makes one before every send.
+                if (preg_match('~/(wallet|otp/verify|dlr/[^/]+|sms_logs|sms_summary)$~D', $path) !== 1) {
+                    $fake->recordMessage($payload, $path);
                 }
 
-                return Http::response($responseBody);
+                return Http::response($fake->replyFor($path, $payload));
             },
         ]);
     }
@@ -143,34 +157,12 @@ class Fast2smsFake
 
         $now = new DateTimeImmutable();
 
-        if ($this->isWhatsAppPath($path)) {
-            $numbers = $payload['numbers'] ?? $payload['to'] ?? '';
-            $this->recordedWhatsApp[] = new RecordedWhatsAppSend(
-                parameters: new WhatsAppParameters(
-                    to: is_array($numbers) ? $numbers : (string) $numbers,
-                    type: isset($payload['type']) ? WhatsAppType::tryFrom((string) $payload['type']) : null,
-                    body: $payload['body'] ?? $payload['message'] ?? null,
-                    templateId: isset($payload['template_id']) ? (string) $payload['template_id'] : null,
-                ),
-                sentAt: $now,
-            );
-        } else {
-            $numbers = $payload['numbers'] ?? $payload['to'] ?? [];
-            $this->recordedSms[] = new RecordedSmsSend(
-                parameters: new SmsParameters(
-                    numbers: is_array($numbers) ? $numbers : [$numbers],
-                    message: $payload['message'] ?? '',
-                    route: SmsRoute::tryFrom($payload['route'] ?? '') ?? SmsRoute::QUICK,
-                    language: isset($payload['language']) ? SmsLanguage::tryFrom((string) $payload['language']) : null,
-                    senderId: isset($payload['sender_id']) ? (string) $payload['sender_id'] : null,
-                    entityId: isset($payload['entity_id']) ? (string) $payload['entity_id'] : null,
-                    templateId: isset($payload['template_id']) ? (string) $payload['template_id'] : null,
-                    variablesValues: $payload['variables_values'] ?? null,
-                    flash: (bool) ($payload['flash'] ?? false),
-                    scheduleTime: isset($payload['schedule_time']) ? (string) $payload['schedule_time'] : null,
-                ),
-                sentAt: $now,
-            );
+        if ($this->isWhatsAppSend($path)) {
+            $this->recordedWhatsApp[] = new RecordedWhatsAppSend($this->whatsAppParameters($payload), $now);
+        } elseif (str_contains($path, '/otp/')) {
+            $this->otpNumbers[] = (string) ($payload['mobile'] ?? '');
+        } elseif ($path === '' || str_ends_with($path, '/bulkV2')) {
+            $this->recordedSms[] = new RecordedSmsSend($this->smsParameters($payload), $now);
         }
     }
 
@@ -183,6 +175,26 @@ class Fast2smsFake
         $this->recordedSms = [];
         $this->recordedWhatsApp = [];
         $this->recordedWebhooks = [];
+        $this->otpNumbers = [];
+        $this->acceptedOtp = null;
+    }
+
+    /**
+     * Make verifyOtp() reject every code except this one.
+     */
+    public function acceptOtp(string $otp): self
+    {
+        $this->acceptedOtp = $otp;
+
+        return $this;
+    }
+
+    /**
+     * Assert that a Smart OTP was sent to the given number.
+     */
+    public function assertOtpSentTo(string $mobile): void
+    {
+        Assert::assertContains($mobile, $this->otpNumbers, "No OTP was sent to number: $mobile.");
     }
 
     /** @return list<RecordedSmsSend> */
@@ -271,13 +283,13 @@ class Fast2smsFake
     }
 
     /**
-     * Assert that an SMS was sent with the given message content.
+     * Assert that an SMS was sent whose message contains the given text.
      */
     public function assertSmsSentWithMessage(string $message): void
     {
         $matched = array_filter(
             $this->recordedSms,
-            static fn (RecordedSmsSend $r): bool => $r->parameters->message === $message,
+            static fn (RecordedSmsSend $r): bool => str_contains((string) $r->parameters->message, $message),
         );
 
         Assert::assertNotEmpty($matched, "No SMS was sent with message: \"$message\".");
@@ -370,7 +382,7 @@ class Fast2smsFake
             static function (RecordedWhatsAppSend $r) use ($number): bool {
                 $to = $r->parameters->to;
 
-                return is_array($to) ? in_array($number, $to, true) : $to === $number;
+                return in_array($number, is_array($to) ? $to : explode(',', $to), true);
             },
         );
 
@@ -496,7 +508,7 @@ class Fast2smsFake
     }
 
     /**
-     * Assert that nothing was sent (neither SMS nor WhatsApp).
+     * Assert that nothing was sent (no SMS, WhatsApp message or OTP).
      */
     public function assertNothingSent(): void
     {
@@ -508,6 +520,11 @@ class Fast2smsFake
         Assert::assertEmpty(
             $this->recordedWhatsApp,
             'A WhatsApp message was sent when nothing was expected.',
+        );
+
+        Assert::assertEmpty(
+            $this->otpNumbers,
+            'An OTP was sent when nothing was expected.',
         );
     }
 
@@ -618,6 +635,37 @@ class Fast2smsFake
     }
 
     /**
+     * The reply Fast2SMS documents for an endpoint.
+     *
+     * @param  array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    private function replyFor(string $path, array $payload): array
+    {
+        $message = 'Message sent successfully (faked).';
+        $requestId = 'fake-' . Str::random(12);
+
+        return match (true) {
+            str_ends_with($path, '/bulkV2') => ['return' => true, 'request_id' => $requestId, 'message' => [$message]],
+            str_ends_with($path, '/wallet') => ['return' => true, 'wallet' => '1000.00', 'sms_count' => 4000],
+            str_ends_with($path, '/dlt_manager/whatsapp') => ['success' => true, 'data' => [['id' => 'mock_id']]],
+            str_ends_with($path, '/dlt_manager') => ['success' => true, 'data' => []],
+            str_ends_with($path, '/messages') => [
+                'messaging_product' => 'whatsapp',
+                'contacts' => [['input' => $payload['to'] ?? '', 'wa_id' => $payload['to'] ?? '']],
+                'messages' => [['id' => 'wamid.' . $requestId]],
+            ],
+            str_ends_with($path, '/whatsapp') => ['status' => true, 'message' => $message, 'request_id' => $requestId],
+            str_ends_with($path, '/otp/verify') => $this->acceptedOtp === null || $this->acceptedOtp === ($payload['otp'] ?? null)
+                ? ['return' => true, 'status_code' => 200, 'message' => 'OTP verified successfully']
+                : ['return' => false, 'status_code' => 400, 'message' => 'Invalid OTP'],
+            str_contains($path, '/otp/') => ['return' => true, 'status_code' => 200, 'request_id' => $requestId, 'message' => 'OTP sent successfully'],
+            str_ends_with($path, '/media') => ['id' => 'MEDIA_ID'],
+            default => ['success' => true, 'message' => $message, 'data' => []],
+        };
+    }
+
+    /**
      * @param  Closure(DeliveryStatusResponse): bool $callback
      * @return list<RecordedWebhook>
      */
@@ -629,8 +677,66 @@ class Fast2smsFake
         ));
     }
 
-    private function isWhatsAppPath(string $path): bool
+    /**
+     * Whether the path sends a WhatsApp message, as opposed to reading or managing the account.
+     */
+    private function isWhatsAppSend(string $path): bool
     {
-        return str_contains($path, 'whatsapp') || str_contains($path, 'waba');
+        return preg_match('~/(whatsapp|whatsapp-session|whatsapp/send|messages)$~D', $path) === 1
+            && ! str_ends_with($path, '/dlt_manager/whatsapp');
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private function smsParameters(array $payload): SmsParameters
+    {
+        $numbers = $payload['numbers'] ?? $payload['to'] ?? [];
+
+        return new SmsParameters(
+            numbers: is_array($numbers) ? $numbers : explode(',', (string) $numbers),
+            message: $payload['message'] ?? '',
+            route: SmsRoute::tryFrom($payload['route'] ?? '') ?? SmsRoute::QUICK,
+            language: isset($payload['language']) ? SmsLanguage::tryFrom((string) $payload['language']) : null,
+            senderId: isset($payload['sender_id']) ? (string) $payload['sender_id'] : null,
+            entityId: isset($payload['entity_id']) ? (string) $payload['entity_id'] : null,
+            templateId: isset($payload['template_id']) ? (string) $payload['template_id'] : null,
+            variablesValues: $payload['variables_values'] ?? null,
+            flash: (bool) ($payload['flash'] ?? false),
+            scheduleTime: isset($payload['schedule_time']) ? (string) $payload['schedule_time'] : null,
+            udf: array_values(Arr::only($payload, ['udf1', 'udf2', 'udf3'])),
+            details: ($payload['sms_details'] ?? null) === '1',
+        );
+    }
+
+    /**
+     * Read either a template send or a META-format message, which nests its content under the type.
+     *
+     * @param array<string, mixed> $payload
+     */
+    private function whatsAppParameters(array $payload): WhatsAppParameters
+    {
+        $numbers = $payload['numbers'] ?? $payload['to'] ?? '';
+        $type = WhatsAppType::tryFrom((string) ($payload['type'] ?? ''));
+        $content = $type instanceof WhatsAppType && is_array($payload[$type->value] ?? null) ? $payload[$type->value] : [];
+        $templateId = $payload['message_id'] ?? $payload['template_id'] ?? $payload['template']['name'] ?? null;
+        $variables = $payload['variables_values'] ?? null;
+        $body = $payload['body'] ?? $payload['message'] ?? $content['body'] ?? $content['caption'] ?? null;
+
+        return new WhatsAppParameters(
+            to: is_array($numbers) ? $numbers : (string) $numbers,
+            phoneNumberId: isset($payload['phone_number_id']) ? (string) $payload['phone_number_id'] : null,
+            type: $type,
+            body: is_string($body) ? $body : null,
+            templateId: $templateId === null ? null : (string) $templateId,
+            variables: $variables === null ? null : explode('|', (string) $variables),
+            mediaUrl: $payload['media_url'] ?? $content['link'] ?? null,
+            documentFilename: $payload['document_filename'] ?? $content['filename'] ?? null,
+            messageId: $content['message_id'] ?? null,
+            emoji: $content['emoji'] ?? null,
+            components: $payload['template']['components'] ?? null,
+            location: $type === WhatsAppType::LOCATION ? $content : null,
+            interactive: $type === WhatsAppType::INTERACTIVE ? $content : null,
+        );
     }
 }

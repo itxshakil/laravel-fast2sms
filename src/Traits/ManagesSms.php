@@ -4,26 +4,33 @@ declare(strict_types=1);
 
 namespace Shakil\Fast2sms\Traits;
 
+use Closure;
+
+use function count;
+
 use DateTimeInterface;
 use Illuminate\Support\Collection;
-use Psr\SimpleCache\InvalidArgumentException;
 use Shakil\Fast2sms\Contracts\ResponseInterface;
 use Shakil\Fast2sms\DataTransferObjects\SmsParameters;
 use Shakil\Fast2sms\Enums\SmsLanguage;
 use Shakil\Fast2sms\Enums\SmsRoute;
 use Shakil\Fast2sms\Events\SmsFailed;
+use Shakil\Fast2sms\Events\SmsSent;
 use Shakil\Fast2sms\Exceptions\DuplicateSendException;
 use Shakil\Fast2sms\Exceptions\Fast2smsException;
 use Shakil\Fast2sms\Exceptions\InsufficientBalanceException;
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
 use Shakil\Fast2sms\Exceptions\ValidationException;
 use Shakil\Fast2sms\Jobs\SendSmsJob;
+use Shakil\Fast2sms\Responses\SmsResponse;
+use Shakil\Fast2sms\Support\ScheduleTime;
 use Throwable;
 
 trait ManagesSms
 {
     use AppliesSendGuards;
     use HasQueueing;
+    use ManagesSmsTracking;
     use ManagesSmsValidation;
 
     /**
@@ -69,7 +76,7 @@ trait ManagesSms
     protected bool $flash = false;
 
     /**
-     * The scheduled time for the SMS (YYYY-MM-DD-HH-MM).
+     * The scheduled time for the SMS (DD-MM-YYYY-HH-MM or a Unix timestamp).
      */
     protected ?string $scheduleTime = null;
 
@@ -106,6 +113,8 @@ trait ManagesSms
 
     /**
      * Send an OTP SMS.
+     *
+     * @deprecated Fast2SMS has discontinued this API. Use sendOtp() or an approved DLT template. Will be removed in v3.0.0.
      *
      * @throws Fast2smsException
      */
@@ -151,6 +160,8 @@ trait ManagesSms
     /**
      * Queue an OTP SMS.
      *
+     * @deprecated Fast2SMS has discontinued this API. Use sendOtp() or an approved DLT template. Will be removed in v3.0.0.
+     *
      * @param array<int, string|int>|string $numbers
      *
      * @throws Fast2smsException
@@ -170,22 +181,16 @@ trait ManagesSms
      */
     public function queue(): void
     {
-        $this->ensureSmsInitialized();
+        try {
+            $this->ensureSmsInitialized();
+            $this->validateForRoute();
 
-        $this->validateForRoute();
-
-        $parameters = SmsParameters::fromFast2sms($this);
-
-        $job = new SendSmsJob($parameters);
-
-        $this->queueConnection && $job->onConnection($this->queueConnection);
-        $this->queueName && $job->onQueue($this->queueName);
-        $this->queueDelay && $job->delay($this->queueDelay);
+            $job = $this->configureJob(new SendSmsJob(SmsParameters::fromFast2sms($this)));
+        } finally {
+            $this->resetParameters();
+        }
 
         dispatch($job);
-
-        $this->resetQueueConfig();
-        $this->resetParameters();
     }
 
     /**
@@ -197,9 +202,7 @@ trait ManagesSms
     {
         $this->ensureSmsInitialized();
 
-        $this->numbers = $numbers instanceof Collection
-            ? $numbers->all()
-            : (array) $numbers;
+        $this->numbers = $this->splitRecipients($numbers instanceof Collection ? $numbers->all() : (array) $numbers);
 
         return $this;
     }
@@ -272,20 +275,14 @@ trait ManagesSms
 
     /**
      * Schedule the SMS to be sent at a future time.
+     *
+     * Accepts a DateTime object, DD-MM-YYYY-HH-MM, a Unix timestamp or an ISO 8601 date.
      */
     public function schedule(string|DateTimeInterface $time): self
     {
         $this->ensureSmsInitialized();
 
-        if ($time instanceof DateTimeInterface) {
-            $time = $time->format('Y-m-d-H-i');
-        }
-
-        if (! preg_match('/^\d{4}-\d{2}-\d{2}-\d{2}-\d{2}$/', $time)) {
-            throw new Fast2smsException('Invalid schedule time format. Expected YYYY-MM-DD-HH-MM.');
-        }
-
-        $this->scheduleTime = $time;
+        $this->scheduleTime = ScheduleTime::format($time);
 
         return $this;
     }
@@ -387,6 +384,32 @@ trait ManagesSms
     }
 
     /**
+     * Load a complete message into the builder.
+     */
+    protected function fillParameters(SmsParameters $parameters): void
+    {
+        $this->to($parameters->numbers)
+            ->route($parameters->route)
+            ->flash($parameters->flash)
+            ->udf(...$parameters->udf)
+            ->withDetails($parameters->details);
+
+        $this->message = $parameters->message;
+        $this->entityId = $parameters->entityId;
+        $this->templateId = $parameters->templateId;
+        $this->senderId = $parameters->senderId ?: $this->senderId;
+        $this->language = $parameters->language ?? $this->language;
+
+        if ($parameters->variablesValues) {
+            $this->variables($parameters->variablesValues);
+        }
+
+        if ($parameters->scheduleTime) {
+            $this->schedule($parameters->scheduleTime);
+        }
+    }
+
+    /**
      * Initialize SMS default parameters from configuration.
      */
     protected function initializeSmsDefaults(): void
@@ -401,7 +424,6 @@ trait ManagesSms
      *
      * @throws Fast2smsException
      * @throws Throwable
-     * @throws InvalidArgumentException
      * @throws DuplicateSendException
      * @throws InsufficientBalanceException
      * @throws ThrottleExceededException
@@ -420,32 +442,79 @@ trait ManagesSms
             $this->numbers = $this->filterValidRecipients($this->numbers);
         }
 
-        $commitDedup = $this->applySendGuards(implode(',', $this->numbers) . '|' . $this->message . '|' . $this->route->value);
+        // Lets a retry skip the batches that already went out: a job retry shares
+        // its send ID, and a repeated call shares its content when dedup is on.
+        $dedupKey = (string) json_encode($this->buildPayloadForRoute());
+        $attemptId = $this->sendId ?? ($this->dedupTtl() > 0 ? $dedupKey : null);
 
-        $chunks = $this->chunkRecipients($this->numbers);
-        $response = null;
-        $payload = [];
+        $payloads = $this->payloadsForBatches();
+        $pending = array_filter($payloads, fn (array $payload): bool => ! $this->wasSent($payload, $attemptId));
+
+        // Before the guards: they must not fail a job that has nothing left to send.
+        if ($pending === []) {
+            return SmsResponse::alreadySent();
+        }
+
+        $release = $this->applySendGuards($dedupKey);
+        $remaining = count($pending);
+        $refusal = null;
 
         try {
-            foreach ($chunks as $chunk) {
-                $this->numbers = $chunk;
-                $payload = $this->buildPayloadForRoute();
-                $response = $this->executeApiCall($payload);
+            foreach ($pending as $payload) {
+                $response = $this->sendPayload($payload, function () use ($payload, $attemptId, &$remaining): void {
+                    $remaining--;
+                    $this->markSent($payload, $attemptId);
+                });
+
+                if (! $response->isSuccess()) {
+                    $refusal ??= $response;
+                }
             }
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new SmsFailed($payload, $e));
+
+            return $refusal ?? $response;
+        } finally {
+            if ($remaining > 0) {
+                $release();
+            } elseif ($this->sendId === null && $attemptId !== null) {
+                array_walk($payloads, fn (array $payload) => $this->forgetSent($payload, $attemptId));
             }
-            throw $e;
+        }
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    protected function payloadsForBatches(): array
+    {
+        $payloads = [];
+
+        foreach ($this->chunkRecipients($this->numbers) as $chunk) {
+            $this->numbers = $chunk;
+            $payloads[] = $this->buildPayloadForRoute();
         }
 
-        if ($response === null) {
-            throw new Fast2smsException('No API response was received — the recipient list may have been empty after chunking.');
-        }
+        return $payloads;
+    }
 
-        $commitDedup();
+    /**
+     * @param array<string, mixed> $payload
+     * @param Closure():void       $onSuccess
+     *
+     * @throws Throwable
+     */
+    protected function sendPayload(array $payload, Closure $onSuccess): ResponseInterface
+    {
+        return $this->requestAndReport(
+            function () use ($payload): SmsResponse {
+                $response = $this->sendingClient('/bulkV2', $payload)->post('/bulkV2', $payload);
 
-        return $response;
+                // A custom client may return another type, but the event needs this one.
+                return $response instanceof SmsResponse ? $response : new SmsResponse($response->getRawData());
+            },
+            $onSuccess,
+            static fn (SmsResponse $response): SmsSent => new SmsSent($payload, $response),
+            static fn (Throwable $e, ?array $response): SmsFailed => new SmsFailed($payload, $e, $response),
+        );
     }
 
     /**
@@ -463,16 +532,16 @@ trait ManagesSms
      */
     protected function resetParameters(): void
     {
+        $this->initializeSmsDefaults();
         $this->numbers = [];
         $this->message = null;
-        $this->senderId = $this->config->defaultSenderId;
-        $this->route = $this->config->defaultRoute;
         $this->entityId = null;
         $this->templateId = null;
         $this->variablesValues = null;
         $this->flash = false;
         $this->scheduleTime = null;
-        $this->language = SmsLanguage::ENGLISH;
+        $this->udf = [];
+        $this->details = false;
 
         $this->resetQueueConfig();
     }

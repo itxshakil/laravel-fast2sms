@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Shakil\Fast2sms\Traits;
 
+use Closure;
+use Shakil\Fast2sms\Contracts\ResponseInterface;
 use Shakil\Fast2sms\Events\WhatsAppFailed;
 use Shakil\Fast2sms\Responses\WhatsAppResponse;
 use Throwable;
@@ -15,21 +17,11 @@ trait ManagesWhatsAppAccount
      *
      * @throws Throwable
      */
-    public function getWabaDetails(string $type = 'sender'): WhatsAppResponse
+    public function getWabaDetails(string $type = 'number'): WhatsAppResponse
     {
-        $payload = [
-            'authorization' => $this->config->apiKey,
-            'type' => $type,
-        ];
+        $payload = ['type' => $type];
 
-        try {
-            return new WhatsAppResponse($this->client->get('/dlt_manager/whatsapp', $payload)->getRawData());
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($payload, $e));
-            }
-            throw $e;
-        }
+        return $this->fetch($payload, fn (): ResponseInterface => $this->client()->get('/dlt_manager/whatsapp', $payload));
     }
 
     /**
@@ -39,16 +31,7 @@ trait ManagesWhatsAppAccount
      */
     public function getBusinessProfile(): WhatsAppResponse
     {
-        $payload = [];
-
-        try {
-            return new WhatsAppResponse($this->client->get("/whatsapp/{$this->version}/{$this->defaultPhoneNumberId}/whatsapp_business_profile")->getRawData());
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($payload, $e));
-            }
-            throw $e;
-        }
+        return $this->fetch([], fn (): ResponseInterface => $this->client()->get("/whatsapp/{$this->version}/{$this->senderPhoneNumberId()}/whatsapp_business_profile"));
     }
 
     /**
@@ -60,14 +43,9 @@ trait ManagesWhatsAppAccount
      */
     public function updateBusinessProfile(array $profile): WhatsAppResponse
     {
-        try {
-            return new WhatsAppResponse($this->client->post("/whatsapp/{$this->version}/{$this->defaultPhoneNumberId}/whatsapp_business_profile", $profile)->getRawData());
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($profile, $e));
-            }
-            throw $e;
-        }
+        $profile = ['messaging_product' => 'whatsapp', ...$profile];
+
+        return $this->fetch($profile, fn (): ResponseInterface => $this->client()->post("/whatsapp/{$this->version}/{$this->senderPhoneNumberId()}/whatsapp_business_profile", $profile));
     }
 
     /**
@@ -77,16 +55,7 @@ trait ManagesWhatsAppAccount
      */
     public function getPhoneNumbers(): WhatsAppResponse
     {
-        $payload = [];
-
-        try {
-            return new WhatsAppResponse($this->client->get("/whatsapp/{$this->version}/{$this->defaultWabaId}/phone_numbers")->getRawData());
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($payload, $e));
-            }
-            throw $e;
-        }
+        return $this->fetch([], fn (): ResponseInterface => $this->client()->get("/whatsapp/{$this->version}/{$this->defaultWabaId}/phone_numbers"));
     }
 
     /**
@@ -99,14 +68,7 @@ trait ManagesWhatsAppAccount
         $phoneNumberId ??= $this->defaultPhoneNumberId;
         $payload = ['phone_number_id' => $phoneNumberId];
 
-        try {
-            return new WhatsAppResponse($this->client->get("/whatsapp/{$this->version}/{$phoneNumberId}")->getRawData());
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($payload, $e));
-            }
-            throw $e;
-        }
+        return $this->fetch($payload, fn (): ResponseInterface => $this->client()->get("/whatsapp/{$this->version}/{$phoneNumberId}"));
     }
 
     /**
@@ -119,13 +81,27 @@ trait ManagesWhatsAppAccount
         $wabaId ??= $this->defaultWabaId;
         $payload = ['waba_id' => $wabaId];
 
+        return $this->fetch($payload, fn (): ResponseInterface => $this->client()->get("/whatsapp/{$this->version}/{$wabaId}"));
+    }
+
+    /**
+     * Make an account request. Only a failure is reported as an event, since no message was sent.
+     *
+     * @param array<string, mixed>        $payload What the failure event reports.
+     * @param Closure():ResponseInterface $request
+     *
+     * @throws Throwable
+     */
+    private function fetch(array $payload, Closure $request): WhatsAppResponse
+    {
         try {
-            return new WhatsAppResponse($this->client->get("/whatsapp/{$this->version}/{$wabaId}")->getRawData());
+            return new WhatsAppResponse($request()->getRawData());
         } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($payload, $e));
-            }
+            $this->fireEvent(static fn (): WhatsAppFailed => new WhatsAppFailed($payload, $e));
+
             throw $e;
+        } finally {
+            $this->forgetLookupSender();
         }
     }
 }

@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Shakil\Fast2sms\Traits;
 
-use function is_array;
-
-use Shakil\Fast2sms\Events\WhatsAppFailed;
+use Shakil\Fast2sms\Contracts\ResponseInterface;
+use Shakil\Fast2sms\Enums\WhatsAppType;
 use Shakil\Fast2sms\Responses\WhatsAppResponse;
 use Throwable;
 
@@ -19,14 +18,7 @@ trait ManagesWhatsAppActions
      */
     public function sendInteractive(array $interactive): WhatsAppResponse
     {
-        try {
-            return $this->sendMetaMessage($this->getTo() ?? '', [
-                'type' => 'interactive',
-                'interactive' => $interactive,
-            ]);
-        } finally {
-            $this->afterApiCall();
-        }
+        return $this->startMessage(WhatsAppType::INTERACTIVE)->interactive($interactive)->send();
     }
 
     /**
@@ -36,27 +28,7 @@ trait ManagesWhatsAppActions
      */
     public function sendLocation(float $latitude, float $longitude, ?string $name = null, ?string $address = null): WhatsAppResponse
     {
-        $location = [
-            'latitude' => $latitude,
-            'longitude' => $longitude,
-        ];
-
-        if ($name) {
-            $location['name'] = $name;
-        }
-
-        if ($address) {
-            $location['address'] = $address;
-        }
-
-        try {
-            return $this->sendMetaMessage($this->getTo() ?? '', [
-                'type' => 'location',
-                'location' => $location,
-            ]);
-        } finally {
-            $this->afterApiCall();
-        }
+        return $this->startMessage(WhatsAppType::LOCATION)->location($latitude, $longitude, $name, $address)->send();
     }
 
     /**
@@ -66,17 +38,7 @@ trait ManagesWhatsAppActions
      */
     public function sendReaction(string $messageId, string $emoji): WhatsAppResponse
     {
-        try {
-            return $this->sendMetaMessage($this->getTo() ?? '', [
-                'type' => 'reaction',
-                'reaction' => [
-                    'message_id' => $messageId,
-                    'emoji' => $emoji,
-                ],
-            ]);
-        } finally {
-            $this->afterApiCall();
-        }
+        return $this->startMessage(WhatsAppType::REACTION)->messageId($messageId)->emoji($emoji)->send();
     }
 
     /**
@@ -88,26 +50,7 @@ trait ManagesWhatsAppActions
      */
     public function block(string|array $numbers): WhatsAppResponse
     {
-        $numbers = is_array($numbers) ? $numbers : [$numbers];
-        $users = array_map(fn (string $n): array => ['input' => $n], $numbers);
-
-        $phoneNumberId = $this->getFromPhoneNumberId() ?: $this->defaultPhoneNumberId;
-
-        $payload = [
-            'messaging_product' => 'whatsapp',
-            'block_users' => $users,
-        ];
-
-        try {
-            return $this->makeWhatsAppResponse($payload, $this->client->post("/whatsapp/{$this->version}/{$phoneNumberId}/block_users", $payload)->getRawData());
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($payload, $e));
-            }
-            throw $e;
-        } finally {
-            $this->afterApiCall();
-        }
+        return $this->changeBlockedUsers('post', $numbers);
     }
 
     /**
@@ -119,26 +62,7 @@ trait ManagesWhatsAppActions
      */
     public function unblock(string|array $numbers): WhatsAppResponse
     {
-        $numbers = is_array($numbers) ? $numbers : [$numbers];
-        $users = array_map(static fn (string $n): array => ['input' => $n], $numbers);
-
-        $phoneNumberId = $this->getFromPhoneNumberId() ?: $this->defaultPhoneNumberId;
-
-        $payload = [
-            'messaging_product' => 'whatsapp',
-            'block_users' => $users,
-        ];
-
-        try {
-            return $this->makeWhatsAppResponse($payload, $this->client->delete("/whatsapp/{$this->version}/{$phoneNumberId}/block_users", $payload)->getRawData());
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($payload, $e));
-            }
-            throw $e;
-        } finally {
-            $this->afterApiCall();
-        }
+        return $this->changeBlockedUsers('delete', $numbers);
     }
 
     /**
@@ -148,17 +72,12 @@ trait ManagesWhatsAppActions
      */
     public function getBlockedUsers(): WhatsAppResponse
     {
-        $phoneNumberId = $this->getFromPhoneNumberId() ?: $this->defaultPhoneNumberId;
+        $phoneNumberId = $this->senderPhoneNumberId();
 
         $payload = ['phone_number_id' => $phoneNumberId];
 
         try {
-            return $this->makeWhatsAppResponse($payload, $this->client->get("/whatsapp/{$this->version}/{$phoneNumberId}/block_users")->getRawData());
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($payload, $e));
-            }
-            throw $e;
+            return $this->deliver($payload, fn (): ResponseInterface => $this->client()->get("/whatsapp/{$this->version}/{$phoneNumberId}/block_users"));
         } finally {
             $this->afterApiCall();
         }
@@ -173,14 +92,7 @@ trait ManagesWhatsAppActions
     {
         $payload = ['request_id' => $requestId];
 
-        try {
-            return $this->makeWhatsAppResponse($payload, $this->client->get("/whatsapp/{$requestId}")->getRawData());
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($payload, $e));
-            }
-            throw $e;
-        }
+        return $this->deliver($payload, fn (): ResponseInterface => $this->client()->get("/whatsapp/{$requestId}"));
     }
 
     /**
@@ -192,14 +104,7 @@ trait ManagesWhatsAppActions
     {
         $payload = ['from' => $from, 'to' => $to];
 
-        try {
-            return $this->makeWhatsAppResponse($payload, $this->client->get('/whatsapp_logs', $payload)->getRawData());
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($payload, $e));
-            }
-            throw $e;
-        }
+        return $this->deliver($payload, fn (): ResponseInterface => $this->client()->get('/whatsapp_logs', $payload));
     }
 
     /**
@@ -211,14 +116,7 @@ trait ManagesWhatsAppActions
     {
         $payload = ['from' => $from, 'to' => $to];
 
-        try {
-            return $this->makeWhatsAppResponse($payload, $this->client->get('/whatsapp_summary', $payload)->getRawData());
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($payload, $e));
-            }
-            throw $e;
-        }
+        return $this->deliver($payload, fn (): ResponseInterface => $this->client()->get('/whatsapp_summary', $payload));
     }
 
     /**
@@ -231,15 +129,33 @@ trait ManagesWhatsAppActions
         $payload = ['file_path' => $filePath, 'type' => $type, 'messaging_product' => 'whatsapp'];
 
         try {
-            return $this->makeWhatsAppResponse($payload, $this->client->upload("/whatsapp/{$this->version}/{$this->defaultPhoneNumberId}/media", $filePath, [
+            return $this->deliver($payload, fn (): ResponseInterface => $this->client()->upload("/whatsapp/{$this->version}/{$this->senderPhoneNumberId()}/media", $filePath, [
                 'type' => $type,
                 'messaging_product' => 'whatsapp',
-            ])->getRawData());
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($payload, $e));
-            }
-            throw $e;
+            ]));
+        } finally {
+            $this->forgetLookupSender();
+        }
+    }
+
+    /**
+     * @param 'post'|'delete'           $method
+     * @param string|array<int, string> $numbers
+     *
+     * @throws Throwable
+     */
+    private function changeBlockedUsers(string $method, string|array $numbers): WhatsAppResponse
+    {
+        $path = "/whatsapp/{$this->version}/{$this->senderPhoneNumberId()}/block_users";
+        $payload = [
+            'messaging_product' => 'whatsapp',
+            'block_users' => array_map(static fn (string $number): array => ['input' => $number], (array) $numbers),
+        ];
+
+        try {
+            return $this->deliver($payload, fn (): ResponseInterface => $this->client()->{$method}($path, $payload));
+        } finally {
+            $this->afterApiCall();
         }
     }
 }

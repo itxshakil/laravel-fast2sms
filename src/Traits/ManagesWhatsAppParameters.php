@@ -10,6 +10,7 @@ use function is_array;
 
 use Shakil\Fast2sms\DataTransferObjects\WhatsAppParameters;
 use Shakil\Fast2sms\Enums\WhatsAppType;
+use Shakil\Fast2sms\Exceptions\ValidationException;
 use Shakil\Fast2sms\Jobs\SendWhatsAppJob;
 
 trait ManagesWhatsAppParameters
@@ -260,31 +261,73 @@ trait ManagesWhatsAppParameters
 
     public function queue(): void
     {
-        $parameters = WhatsAppParameters::fromWhatsApp($this);
+        try {
+            $this->ensureApiKeyConfigured();
+            $this->ensureHasContent();
 
-        $job = new SendWhatsAppJob($parameters);
+            if ($this->to === null || $this->to === '') {
+                throw ValidationException::missingRecipient();
+            }
 
-        if ($this->queueConnection) {
-            $job->onConnection($this->queueConnection);
-        }
-
-        if ($this->queueName) {
-            $job->onQueue($this->queueName);
-        }
-
-        if ($this->queueDelay) {
-            $job->delay($this->queueDelay);
+            $job = $this->configureJob(new SendWhatsAppJob(WhatsAppParameters::fromWhatsApp($this)));
+        } finally {
+            $this->afterApiCall();
         }
 
         dispatch($job);
+    }
 
-        $this->afterApiCall();
+    /**
+     * Begin a message of one type, keeping only its recipient, sender and queue options.
+     */
+    protected function startMessage(WhatsAppType $type): self
+    {
+        $this->resetContent();
+
+        return $this->type($type);
+    }
+
+    /**
+     * Load a complete message into the builder.
+     */
+    protected function fillParameters(WhatsAppParameters $parameters): void
+    {
+        $this->to($parameters->to);
+        $this->fromPhoneNumberId = $parameters->phoneNumberId;
+        $this->type = $parameters->type;
+        $this->body = $parameters->body;
+        $this->templateId = $parameters->templateId;
+        $this->variables = $parameters->variables;
+        $this->mediaUrl = $parameters->mediaUrl;
+        $this->documentFilename = $parameters->documentFilename;
+        $this->messageId = $parameters->messageId;
+        $this->emoji = $parameters->emoji;
+        $this->components = $parameters->components;
+        $this->location = $parameters->location;
+        $this->interactive = $parameters->interactive;
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    protected function ensureHasContent(): void
+    {
+        if (! $this->templateId && ! $this->type instanceof WhatsAppType) {
+            throw new ValidationException('Template ID or Message Type is required for sending WhatsApp messages.');
+        }
     }
 
     protected function resetWhatsAppParameters(): void
     {
         $this->to = null;
         $this->fromPhoneNumberId = null;
+
+        $this->resetContent();
+        $this->resetQueueConfig();
+    }
+
+    private function resetContent(): void
+    {
         $this->type = null;
         $this->body = null;
         $this->templateId = null;
@@ -296,7 +339,5 @@ trait ManagesWhatsAppParameters
         $this->location = null;
         $this->interactive = null;
         $this->components = null;
-
-        $this->resetQueueConfig();
     }
 }

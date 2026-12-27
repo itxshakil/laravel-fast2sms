@@ -7,6 +7,7 @@ namespace Shakil\Fast2sms\Console\Commands;
 use Illuminate\Console\Command;
 use JsonException;
 use Shakil\Fast2sms\Events\LowBalanceDetected;
+use Shakil\Fast2sms\Exceptions\ApiException;
 use Shakil\Fast2sms\Exceptions\Fast2smsException;
 use Shakil\Fast2sms\Facades\Fast2sms;
 use Shakil\Fast2sms\Responses\WalletBalanceResponse;
@@ -49,6 +50,10 @@ class MonitorSmsBalance extends Command
         try {
             /** @var WalletBalanceResponse $response */
             $response = Fast2sms::checkBalance();
+
+            if ($response->balance === null) {
+                throw ApiException::fromRefusal($response);
+            }
 
             return $this->handleBalance($response->balance, $threshold, (bool) $this->option('json'));
 

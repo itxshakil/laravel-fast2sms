@@ -34,6 +34,11 @@ class ValidationException extends Fast2smsException
         return new self("Invalid longitude value: $value. Must be between -180 and 180.");
     }
 
+    public static function invalidMobile(): self
+    {
+        return new self('Pass exactly one 10-digit Indian mobile number.');
+    }
+
     public static function allRecipientsInvalid(): self
     {
         return new self('All recipient numbers are invalid. No API call was made.');

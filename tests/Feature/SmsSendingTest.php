@@ -88,7 +88,8 @@ class SmsSendingTest extends TestCase
             $data = $request->data();
 
             return ($data['route'] ?? null) === SmsRoute::DLT->value
-                && ($data['template_id'] ?? null) === $this->testTemplateId
+                && ($data['message'] ?? null) === $this->testTemplateId
+                && ! isset($data['template_id'])
                 && ($data['variables_values'] ?? null) === 'Hello|World'
                 && ($data['sender_id'] ?? null) === $this->testSenderId;
         });
@@ -112,7 +113,8 @@ class SmsSendingTest extends TestCase
             $data = $request->data();
 
             return ($data['route'] ?? null) === SmsRoute::DLT->value
-                && ($data['template_id'] ?? null) === $this->testTemplateId
+                && ($data['message'] ?? null) === $this->testTemplateId
+                && ! isset($data['template_id'])
                 && ($data['variables_values'] ?? null) === 'Hello|World'
                 && ($data['sender_id'] ?? null) === $this->testSenderId;
         });

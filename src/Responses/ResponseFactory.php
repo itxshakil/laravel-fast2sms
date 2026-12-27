@@ -6,13 +6,13 @@ namespace Shakil\Fast2sms\Responses;
 
 use Shakil\Fast2sms\Contracts\ResponseInterface;
 use Shakil\Fast2sms\Enums\ResponseType;
-use Shakil\Fast2sms\Events\SmsSent;
-use Shakil\Fast2sms\Events\WhatsAppSent;
 
 class ResponseFactory
 {
     /**
-     * @param array<string, mixed> $payload
+     * Build a typed response. The service that sent the request fires the events.
+     *
+     * @param array<string, mixed> $payload Unused; kept for backward compatibility.
      * @param array<string, mixed> $data
      */
     public static function make(
@@ -22,41 +22,11 @@ class ResponseFactory
     ): ResponseInterface {
         return match ($type) {
             ResponseType::WalletBalance => new WalletBalanceResponse($data),
-            ResponseType::Sms => self::makeSmsResponse($payload, $data),
+            ResponseType::Sms => new SmsResponse($data),
             ResponseType::DltManager => new DltManagerResponse($data),
-            ResponseType::WhatsApp => self::makeWhatsAppResponse($payload, $data),
-            ResponseType::Generic => self::fallbackDetect($payload, $data),
+            ResponseType::WhatsApp => new WhatsAppResponse($data),
+            ResponseType::Generic => self::fallbackDetect($data),
         };
-    }
-
-    /**
-     * @param array<string, mixed> $payload
-     * @param array<string, mixed> $data
-     */
-    private static function makeSmsResponse(array $payload, array $data): SmsResponse
-    {
-        $smsResponse = new SmsResponse($data);
-
-        if (config('fast2sms.events.enabled', true)) {
-            event(new SmsSent($payload, $smsResponse));
-        }
-
-        return $smsResponse;
-    }
-
-    /**
-     * @param array<string, mixed> $payload
-     * @param array<string, mixed> $data
-     */
-    private static function makeWhatsAppResponse(array $payload, array $data): WhatsAppResponse
-    {
-        $response = new WhatsAppResponse($data);
-
-        if (config('fast2sms.events.enabled', true)) {
-            event(new WhatsAppSent($payload, $response));
-        }
-
-        return $response;
     }
 
     /**
@@ -73,17 +43,16 @@ class ResponseFactory
      * instantiated silently. Prefer passing an explicit ResponseType at every call
      * site that knows the expected response type to avoid relying on this fallback.
      *
-     * @param array<string, mixed> $payload
      * @param array<string, mixed> $data
      */
-    private static function fallbackDetect(array $payload, array $data): ResponseInterface
+    private static function fallbackDetect(array $data): ResponseInterface
     {
         if (isset($data['wallet'])) {
             return new WalletBalanceResponse($data);
         }
 
         if (isset($data['request_id'])) {
-            return self::makeSmsResponse($payload, $data);
+            return new SmsResponse($data);
         }
 
         if (isset($data['success'], $data['data'])) {

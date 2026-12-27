@@ -8,7 +8,7 @@ use InvalidArgumentException;
 
 use function is_array;
 
-use Shakil\Fast2sms\Events\WhatsAppFailed;
+use Shakil\Fast2sms\Contracts\ResponseInterface;
 use Shakil\Fast2sms\Responses\WhatsAppResponse;
 use Throwable;
 
@@ -29,7 +29,6 @@ trait ManagesWhatsAppTemplates
         $numbersStr = is_array($numbers) ? implode(',', $numbers) : $numbers;
 
         $query = [
-            'authorization' => $this->config->apiKey,
             'message_id' => $templateId,
             'phone_number_id' => $phoneNumberId,
             'numbers' => $numbersStr,
@@ -47,16 +46,7 @@ trait ManagesWhatsAppTemplates
             $query['document_filename'] = $documentFilename;
         }
 
-        try {
-            $rawData = $this->client->get('/whatsapp', $query)->getRawData();
-
-            return $this->makeWhatsAppResponse($query, $rawData);
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($query, $e));
-            }
-            throw $e;
-        }
+        return $this->sendOnce('get', '/whatsapp', $query);
     }
 
     /**
@@ -78,22 +68,12 @@ trait ManagesWhatsAppTemplates
 
         $method = mb_strtolower($method);
 
-        try {
-            $response = match ($method) {
-                'get' => $this->client->get($url, $data),
-                'post' => $this->client->post($url, $data),
-                'delete' => $this->client->delete($url, $data),
-                default => throw new InvalidArgumentException("Unsupported method: {$method}"),
-            };
-
-            $rawData = $response->getRawData();
-
-            return $this->makeWhatsAppResponse($data, $rawData);
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($data, $e));
-            }
-            throw $e;
-        }
+        return $this->deliver($data, fn (): ResponseInterface => match ($method) {
+            'get' => $this->client()->get($url, $data),
+            'post' => $this->client()->post($url, $data),
+            // Fast2SMS reads what to delete from the query, not the body.
+            'delete' => $this->client()->delete($data === [] ? $url : $url . '?' . http_build_query($data)),
+            default => throw new InvalidArgumentException("Unsupported method: {$method}"),
+        });
     }
 }

@@ -7,6 +7,7 @@ namespace Shakil\Fast2sms\Tests\Feature;
 use PHPUnit\Framework\Attributes\Test;
 use Shakil\Fast2sms\Enums\SmsRoute;
 use Shakil\Fast2sms\Exceptions\Fast2smsException;
+use Shakil\Fast2sms\Exceptions\ValidationException;
 use Shakil\Fast2sms\Facades\Fast2sms;
 use Shakil\Fast2sms\Support\ConfigValidator;
 use Shakil\Fast2sms\Tests\TestCase;
@@ -135,6 +136,26 @@ class ValidationTest extends TestCase
         $this->expectException(TypeError::class);
         $this->expectExceptionMessage('Shakil\Fast2sms\Fast2sms::dltManager(): Argument #1 ($type) must be of type Shakil\Fast2sms\Enums\DltManagerType, string given');
 
-        Fast2sms::dltManager('invalid-type');
+        $this->app->call('fast2sms@dltManager', ['type' => 'invalid-type']);
+    }
+
+    #[Test]
+    public function invalid_input_throws_the_documented_validation_exception(): void
+    {
+        $calls = [
+            static fn () => Fast2sms::quick('', 'Hi'),
+            static fn () => Fast2sms::quick('9876543210', ''),
+            static fn () => Fast2sms::dlt('9876543210', '', ['x']),
+            static fn () => Fast2sms::to('9876543210')->schedule('tomorrow'),
+        ];
+
+        foreach ($calls as $index => $call) {
+            try {
+                $call();
+                $this->fail("Call {$index} should be rejected.");
+            } catch (Fast2smsException $e) {
+                $this->assertInstanceOf(ValidationException::class, $e);
+            }
+        }
     }
 }

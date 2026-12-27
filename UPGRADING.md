@@ -1,5 +1,62 @@
 # Upgrading Guide
 
+## Upgrading to v2.4.0
+
+Most apps need no code changes, but some things that did not work before now do.
+Check these before you deploy.
+
+### Queued messages now really go out
+
+Before v2.4.0 every queued SMS and WhatsApp message crashed in the worker and may be in your `failed_jobs` table.
+**Do not run `queue:retry all` without looking first**, or old messages will be sent now.
+Inspect them with `php artisan queue:failed`, and remove the ones you no longer need with `php artisan queue:forget {id}`.
+
+### `FAST2SMS_QUEUE_*` settings now work
+
+- With `FAST2SMS_QUEUE_ENABLED=true`, sends move to the background.
+  They return a response with `isQueued()` `true` and no `requestId`, so run a worker, and listen for `SmsSent` if you store request IDs.
+- `FAST2SMS_QUEUE_CONNECTION`, `FAST2SMS_QUEUE_NAME` and `FAST2SMS_QUEUE_TRIES` also apply to `quickQueue()` and `dltQueue()`.
+  Make sure a worker listens to that queue.
+
+### `otp()` is deprecated
+
+Fast2SMS has [discontinued the API](https://www.fast2sms.com/help/otp-sms-kyc/) behind `otp()`, `otpQueue()` and `SmsRoute::OTP`.
+They still send the same request and now raise an `E_USER_DEPRECATED` notice.
+Move to [Smart OTP](docs/smart-otp.md) or to `dlt()` with your own approved template.
+
+### DLT Manual needs the full text
+
+Fast2SMS expects the full approved text on the `dlt_manual` route, with every variable already filled in.
+`->message()` is now required there, `->variables()` is not sent, and a message that still contains `{#var#}` throws `ValidationException`.
+The template and entity IDs are now optional.
+
+### Requests that changed to match the Fast2SMS docs
+
+You only need to act if your tests check raw requests with `Http::fake()`.
+
+| Method | Before | Now |
+|--------|--------|-----|
+| `dlt()` | ID in `template_id`, `message` empty | Message ID in `message`, no `template_id` or `entity_id` |
+| `schedule()` | `YYYY-MM-DD-HH-MM` | `DD-MM-YYYY-HH-MM`, or a timestamp for date objects |
+| WhatsApp `sendText()`, `sendImage()`, `sendDocument()`, `send()` | `/whatsapp-session` | `/whatsapp/{version}/{phone_number_id}/messages` |
+| `dltManager()` | `POST` | `GET` |
+| WhatsApp templates | API key in the URL | API key in the header only |
+
+If your API key was in use for WhatsApp templates with database logging on, it is stored in the `payload` column of `fast2sms_logs`.
+Consider regenerating it.
+
+### Events
+
+- A send that Fast2SMS refuses with HTTP 200 now fires `SmsFailed` or `WhatsAppFailed` instead of the sent event.
+- A WhatsApp send no longer fires `SmsSent` as well as `WhatsAppSent`.
+- `ResponseFactory::make()` no longer fires events. The service fires them, so a custom `ClientInterface` that uses the factory still gets one event per send.
+
+### Guards
+
+The dedup guard, throttle and balance gate now also apply to WhatsApp template messages.
+
+---
+
 ## Upgrading from v1.x to v2.0.0
 
 This guide covers all breaking changes introduced in v2.0.0 and explains how to migrate your application.
@@ -259,7 +316,7 @@ use Shakil\Fast2sms\Exceptions\InsufficientBalanceException;
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
 
 try {
-    Fast2sms::to('9876543210')->message('Hello')->send();
+    Fast2sms::quick(numbers: '9876543210', message: 'Hello');
 } catch (DuplicateSendException $e) {
     // Already sent within the dedup window — skip silently or log
 } catch (InsufficientBalanceException $e) {

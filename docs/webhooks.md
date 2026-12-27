@@ -78,12 +78,17 @@ Both events carry a `DeliveryStatusResponse`:
 | `amountDebited` | Balance debited for the message |
 | `deliveryTimestamp` | Unix timestamp of delivery |
 | `postAttempt` | Webhook retry counter (used for idempotency) |
+| `udf(1)` to `udf(3)` | The IDs you attached with `->udf()` when sending |
 
 `isSuccess()` returns `true` only for a delivered message; `getRawData()` exposes the full payload.
 
 ## Log reconciliation
 
-When `database_logging` and `webhook.update_logs` are both enabled, each report updates the matching `fast2sms_logs` row (matched by `request_id`), setting `status`, `is_success`, `failure_reason`, `amount_debited`, `delivery_timestamp`, and `post_attempt`. If no row exists yet, one is created. Stale retries (a lower `post_attempt` or an older `delivery_timestamp`) are ignored, so out-of-order deliveries never clobber newer state.
+When `database_logging` and `webhook.update_logs` are both enabled, each report updates the matching `fast2sms_logs` row (matched by `request_id`), setting `status`, `is_success`, `failure_reason`, `amount_debited`, `delivery_timestamp`, and `post_attempt`. If no row exists yet, one is created.
+
+A send to several numbers has one `request_id` but one report per number, so each number gets its own row.
+
+Reports can arrive out of order. The one with the newer `delivery_timestamp` is kept. When the timestamps are equal or missing, the higher `post_attempt` is kept.
 
 ## Bring your own route
 
@@ -121,6 +126,8 @@ Fast2sms::assertWebhookHandledCount(1);
 
 See [testing.md](./testing.md#webhook-assertions) for the full list of webhook assertions.
 
-## CleverTap format
+## CleverTap and META DIRECT formats
 
-If you configure the **CleverTap (SMS)** webhook template in the dashboard, its `statuses[]` envelope is flattened automatically onto the standard shape, so events and reconciliation work unchanged.
+The **CleverTap** and **META DIRECT** templates can carry several statuses in one request.
+Each one is converted to the standard shape and gets its own event and log update.
+`handle()` returns the first; use `parseAll()` on the handler to read them all.

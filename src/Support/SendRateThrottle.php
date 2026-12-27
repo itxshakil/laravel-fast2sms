@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace Shakil\Fast2sms\Support;
 
-use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Cache\RateLimiter;
+use Illuminate\Support\Facades\Cache;
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
 
 /**
- * Sliding-window per-minute send-rate throttle backed by Laravel's RateLimiter.
+ * Fixed-window per-minute send-rate throttle backed by Laravel's RateLimiter.
  */
 class SendRateThrottle
 {
@@ -23,11 +24,30 @@ class SendRateThrottle
     {
         $max = (int) config('fast2sms.throttle.max_per_minute', 60);
 
-        if (RateLimiter::tooManyAttempts(self::THROTTLE_KEY, $max)) {
-            $count = RateLimiter::attempts(self::THROTTLE_KEY);
-            throw ThrottleExceededException::limitReached($count, $max);
+        if ($max <= 0) {
+            return;
         }
 
-        RateLimiter::hit(self::THROTTLE_KEY, 60);
+        $limiter = $this->limiter();
+
+        // Count first, then compare, so workers that check together cannot all pass.
+        $count = (int) $limiter->hit(self::THROTTLE_KEY, 60);
+
+        if ($count > $max) {
+            $exception = ThrottleExceededException::limitReached($max, $max, $limiter->availableIn(self::THROTTLE_KEY));
+            $exception->backlogDelay = $exception->retryAfter + 60 * intdiv($count - $max - 1, $max);
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * The app's rate limiter, or one on the configured throttle store.
+     */
+    private function limiter(): RateLimiter
+    {
+        $store = config('fast2sms.throttle.store');
+
+        return $store ? new RateLimiter(Cache::store($store)) : app(RateLimiter::class);
     }
 }

@@ -34,7 +34,7 @@ Template messages allow you to send pre-approved messages to users.
 use Shakil\Fast2sms\Facades\Fast2sms;
 
 Fast2sms::whatsapp()->to('919876543210')
-    ->template('WELCOME_USER')
+    ->template('8340') // the Message ID from `php artisan fast2sms:waba template`
     ->variables(['John Doe'])
     ->send();
 ```
@@ -132,7 +132,7 @@ use Shakil\Fast2sms\Enums\WhatsAppType;
 use Shakil\Fast2sms\Facades\Fast2sms;
 
 Fast2sms::whatsapp()->to('919876543210')
-    ->template('WELCOME_USER')
+    ->template('8340') // the Message ID from `php artisan fast2sms:waba template`
     ->variables(['John Doe'])
     ->queue();
 
@@ -215,9 +215,7 @@ Send a text or media message using a simplified format.
 ```json
 {
   "type": "text",
-  "text": {
-    "body": "Hello World"
-  }
+  "text": "Hello World"
 }
 ```
 
@@ -225,12 +223,12 @@ Send a text or media message using a simplified format.
 ```json
 {
   "type": "image",
-  "image": {
-    "link": "https://example.com/image.jpg",
-    "caption": "Check this out"
-  }
+  "url": "https://example.com/image.jpg"
 }
 ```
+
+This format has no captions. `sendText()`, `sendImage()`, `sendDocument()` and `->send()` use the META format below, which does.
+`sendSessionMessage()` also switches to it when you pass a nested body such as `'text' => ['body' => 'Hi']`.
 
 #### Send Session Message (META Format - Advanced)
 
@@ -283,7 +281,7 @@ Template messages allow you to send pre-approved messages to users. You can use 
 use Shakil\Fast2sms\Facades\Fast2sms;
 
 Fast2sms::whatsapp()->to('919876543210')
-    ->template('WELCOME_01')
+    ->template('8340')
     ->variables(['John', '1234'])
     ->send();
 ```
@@ -292,7 +290,7 @@ Fast2sms::whatsapp()->to('919876543210')
 If your template has a media header, you can provide the URL:
 ```php
 Fast2sms::whatsapp()->to('919876543210')
-    ->template('INVOICE_TEMPLATE')
+    ->template('8341')
     ->variables(['John'])
     ->media('https://example.com/invoice.pdf')
     ->documentFilename('invoice_123.pdf')
@@ -335,7 +333,6 @@ Simplified API for sending WhatsApp template messages.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `authorization` | string | Yes | Your API Key. |
 | `message_id` | integer | Yes | Fast2SMS Message ID of the template. |
 | `phone_number_id` | string | Yes | WABA Phone Number ID. |
 | `numbers` | string | Yes | Destination mobile number. |
@@ -363,8 +360,7 @@ Manage your WhatsApp Business templates.
 |--------|----------|-------------|
 | `POST` | `/dev/whatsapp/{version}/{waba_id}/message_templates` | Create Template |
 | `GET`  | `/dev/whatsapp/{version}/{waba_id}/message_templates` | Get All Templates |
-| `GET`  | `/dev/whatsapp/{version}/{waba_id}/message_templates/{template_id}` | Get Template by ID |
-| `DELETE`| `/dev/whatsapp/{version}/{waba_id}/message_templates` | Delete Template |
+| `DELETE`| `/dev/whatsapp/{version}/{waba_id}/message_templates?name={name}` | Delete Template |
 
 ##### Create Template Example (Text)
 
@@ -395,7 +391,6 @@ Use this API to get WABA ID, Phone Number ID, Message ID, and Meta Template ID.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `authorization` | string | Yes | Your API Key. |
 | `type` | string | Yes | `number` or `template`. |
 
 ##### Response Example (number)
@@ -529,8 +524,7 @@ if ($response->isSuccess()) {
 |------|-----------|-----------|----------|-------------|
 | Path | `version` | string | Yes | Defaults to `v24.0`. |
 | Path | `phone_number_id` | string | Yes | The ID of the phone number. |
-| Query | `authorization` | string | Yes | Your API Key. |
-
+| Query 
 ##### Response Example
 
 ```json
@@ -650,8 +644,7 @@ if ($response->isSuccess()) {
 | Path | `version` | string | Yes | Defaults to `v24.0`. |
 | Path | `phone_number_id` | string | Yes | The ID of the phone number. |
 | Path | `media_id` | string | Yes | The ID of the media. |
-| Query | `authorization` | string | Yes | Your API Key. |
-
+| Query 
 ##### Response Example
 
 ```json
@@ -776,7 +769,6 @@ Fetch WhatsApp logs for the last 3 days.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `authorization` | string | Yes | Your API Key. |
 | `from` | date | Yes | From date in format `YYYY-MM-DD`. |
 | `to` | date | Yes | To date in format `YYYY-MM-DD`. |
 
@@ -810,7 +802,6 @@ Get WhatsApp logs summary for a 30-day interval.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `authorization` | string | Yes | Your API Key. |
 | `from` | date | Yes | From date in format `YYYY-MM-DD`. |
 | `to` | date | Yes | To date in format `YYYY-MM-DD`. |
 
@@ -901,7 +892,6 @@ You can receive real-time WhatsApp delivery reports as a JSON POST object on you
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `authorization` | string | Yes | Your API Key. |
 
 ##### Response Example
 

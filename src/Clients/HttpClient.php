@@ -9,22 +9,29 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use InvalidArgumentException;
 
 use function is_array;
+use function is_scalar;
 
 use Shakil\Fast2sms\Contracts\ClientInterface;
 use Shakil\Fast2sms\Contracts\ResponseInterface;
+use Shakil\Fast2sms\Contracts\SupportsDuplicateKeyInterface;
+use Shakil\Fast2sms\Enums\ResponseType;
 use Shakil\Fast2sms\Exceptions\ApiException;
 use Shakil\Fast2sms\Exceptions\Fast2smsException;
 use Shakil\Fast2sms\Exceptions\NetworkException;
+use Shakil\Fast2sms\Exceptions\UnreadableResponseException;
 use Shakil\Fast2sms\Responses\ResponseFactory;
 
 use Throwable;
 
 use function usleep;
 
-class HttpClient implements ClientInterface
+class HttpClient implements ClientInterface, SupportsDuplicateKeyInterface
 {
+    protected ?string $duplicateKey = null;
+
     /**
      * @param string $apiKey  The API key for Fast2sms.
      * @param string $baseUrl The base URL for the API.
@@ -42,8 +49,8 @@ class HttpClient implements ClientInterface
     public function post(string $path, array $payload): ResponseInterface
     {
         return $this->executeRequest(
+            $path,
             fn () => $this->http()->post($path, $payload),
-            $payload,
         );
     }
 
@@ -53,8 +60,8 @@ class HttpClient implements ClientInterface
     public function get(string $path, array $payload = []): ResponseInterface
     {
         return $this->executeRequest(
+            $path,
             fn () => $this->http()->get($path, $payload),
-            $payload,
         );
     }
 
@@ -64,8 +71,8 @@ class HttpClient implements ClientInterface
     public function delete(string $path, array $payload = []): ResponseInterface
     {
         return $this->executeRequest(
+            $path,
             fn () => $this->http()->delete($path, $payload),
-            $payload,
         );
     }
 
@@ -91,74 +98,140 @@ class HttpClient implements ClientInterface
         }
 
         return $this->executeRequest(
+            $path,
             fn () => $this->http()
                 ->attach('file', $contents, basename($filePath))
                 ->post($path, $payload),
-            $payload,
         );
     }
 
     /**
-     * Make an HTTP client for Fast2sms.
-     * Retries up to 3 times with 100ms delay, only on connection errors or 5xx responses.
+     * {@inheritdoc}
      */
-    protected function http(): PendingRequest
+    public function withDuplicateKey(string $key): ClientInterface
     {
-        return Http::baseUrl($this->baseUrl)
-            ->timeout($this->timeout)
-            ->withHeaders(['Authorization' => $this->apiKey]);
+        $client = clone $this;
+        $client->duplicateKey = $key;
+
+        return $client;
     }
 
     /**
-     * Execute an HTTP request with retry on connection errors and 5xx responses.
-     * 4xx responses are never retried and throw immediately.
+     * Make an HTTP client for Fast2sms.
+     */
+    protected function http(): PendingRequest
+    {
+        $headers = ['Authorization' => $this->apiKey];
+
+        if ($this->duplicateKey !== null) {
+            $headers['X-F2S-Duplicate-Key'] = $this->duplicateKey;
+        }
+
+        return Http::baseUrl($this->baseUrl)
+            ->timeout($this->timeout)
+            ->withHeaders($headers);
+    }
+
+    /**
+     * Execute a request and map the reply to a typed response.
      *
-     * @param Closure():Response   $call
-     * @param array<string, mixed> $payload
+     * Only the HTTP call is retried. The reply is parsed afterwards, because a
+     * request that Fast2SMS accepted must not be posted again.
+     *
+     * @param Closure():Response $call
      *
      * @throws ApiException
      * @throws NetworkException
      */
-    private function executeRequest(Closure $call, array $payload): ResponseInterface
+    private function executeRequest(string $path, Closure $call): ResponseInterface
     {
-        $maxAttempts = 3;
-        $sleepMicroseconds = 100_000;
+        // Each check uses up one of the few attempts a code allows.
+        $response = $this->sendWithRetry($call, $path === '/otp/verify' ? 1 : 3);
+        $data = $response->json();
+
+        try {
+            if (! is_array($data)) {
+                throw new InvalidArgumentException('The body is not a JSON object.');
+            }
+
+            return ResponseFactory::make([], $data, ResponseType::fromPath($path));
+        } catch (InvalidArgumentException $e) {
+            throw new UnreadableResponseException(
+                "Fast2sms returned a reply that could not be read, so the request may have been accepted: {$e->getMessage()}",
+                $response->status(),
+                is_array($data) ? $data : [],
+                $e,
+            );
+        }
+    }
+
+    /**
+     * Send the request, retrying connection errors, 5xx replies and requests
+     * Fast2SMS is still processing. 4xx replies are thrown immediately.
+     *
+     * @param Closure():Response $call
+     *
+     * @throws ApiException
+     * @throws NetworkException
+     */
+    private function sendWithRetry(Closure $call, int $maxAttempts): Response
+    {
         $lastException = null;
 
         for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
-            try {
-                $response = $call();
-
-                if ($response->successful()) {
-                    return ResponseFactory::make($payload, $response->json());
-                }
-
-                $body = $response->json() ?? [];
-                $message = is_array($body) && isset($body['message'])
-                    ? (string) $body['message']
-                    : 'Unknown Fast2sms API error.';
-
-                $exception = ApiException::fromStatus($response->status(), "Fast2sms API Error: {$message}", $body);
-
-                if ($response->clientError()) {
-                    throw $exception;
-                }
-
-                $lastException = $exception;
-            } catch (ConnectionException $e) {
-                $lastException = new NetworkException("Fast2sms network error: {$e->getMessage()}", $e);
-            } catch (ApiException|NetworkException $e) {
-                throw $e;
-            } catch (Throwable $e) {
-                $lastException = new NetworkException("Fast2sms request failed: {$e->getMessage()}", $e);
+            if ($attempt > 1) {
+                usleep(100_000);
             }
 
-            if ($attempt < $maxAttempts) {
-                usleep($sleepMicroseconds);
+            try {
+                $response = $call();
+            } catch (ConnectionException $e) {
+                $lastException = new NetworkException("Fast2sms network error: {$e->getMessage()}", $e);
+
+                continue;
+            } catch (Throwable $e) {
+                $lastException = new NetworkException("Fast2sms request failed: {$e->getMessage()}", $e);
+
+                continue;
+            }
+
+            if ($response->clientError()) {
+                throw $this->exceptionFor($response);
+            }
+
+            if (! $response->successful()) {
+                $lastException = $this->exceptionFor($response);
+            } elseif ($this->isStillProcessing($response)) {
+                $lastException = new NetworkException('Fast2sms is still processing this request. Check its delivery report before sending again.');
+            } else {
+                return $response;
             }
         }
 
         /** @var ApiException|NetworkException $lastException */
         throw $lastException;
+    }
+
+    /**
+     * Fast2SMS answers a repeated key with this while the first request runs.
+     */
+    private function isStillProcessing(Response $response): bool
+    {
+        $data = $response->json();
+
+        return is_array($data) && ($data['status'] ?? null) === 'processing';
+    }
+
+    private function exceptionFor(Response $response): ApiException
+    {
+        $body = $response->json();
+        $body = is_array($body) ? $body : [];
+        $message = $body['message'] ?? 'Unknown Fast2sms API error.';
+
+        if (is_array($message)) {
+            $message = implode(' ', array_filter($message, is_scalar(...)));
+        }
+
+        return ApiException::fromStatus($response->status(), "Fast2sms API Error: {$message}", $body);
     }
 }

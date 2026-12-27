@@ -30,14 +30,23 @@ php artisan queue:work --queue=sms
 
 ## How It Works
 
-When `queue.enabled` is `true`, every call to `quick()`, `otp()`, `dlt()` or WhatsApp send methods automatically dispatches a `SendSmsJob` or `SendWhatsAppJob` instead of making a synchronous HTTP request.
+When `queue.enabled` is `true`, `quick()`, `dlt()`, `send()` and the WhatsApp methods such as `sendText()` automatically dispatch a `SendSmsJob` or `SendWhatsAppJob` instead of making a synchronous HTTP request.
 
 ```php
 use Shakil\Fast2sms\Facades\Fast2sms;
 
 // This dispatches a job when queue.enabled=true
-Fast2sms::quick(numbers: '9876543210', message: 'Hello!');
+$response = Fast2sms::quick(numbers: '9876543210', message: 'Hello!');
+
+$response->isQueued(); // true
+$response->requestId;  // null: listen for SmsSent to get it
 ```
+
+- `->sendNow()` sends one message right away.
+- `quickQueue()`, `dltQueue()` and `->queue()` queue one message even when `queue.enabled` is `false`.
+- Queued notifications (`implements ShouldQueue`) are not queued a second time.
+- `sendOtp()`, `sendMetaMessage()`, `sendSessionMessage()` and `sendTemplateMessage()` always send right away.
+- `queue.name` set to `default` means the default queue of the connection.
 
 ---
 
@@ -76,7 +85,16 @@ Configure the number of attempts via `queue.tries`:
 FAST2SMS_QUEUE_TRIES=3
 ```
 
-The package retries on network errors and 5xx responses. It does **not** retry on 4xx errors (authentication failures, validation errors) since retrying would not help.
+| Problem | What the job does |
+|---------|-------------------|
+| Network error, HTTP 429 or 5xx | Retries after 10 seconds, up to `queue.tries` times |
+| Fast2SMS refuses the request, or it is invalid | Fails at once, because a retry would be refused too |
+| Send-rate throttle reached | Waits until the next message is allowed. This does not use up an attempt |
+| Duplicate caught by the dedup guard | Fails at once |
+
+A retry never sends or bills a message twice.
+Every attempt carries the same [duplicate key](https://docs.fast2sms.com/reference/duplicate-protection), and batches that already went out are skipped.
+Both last 48 hours, so check the delivery report before you retry an older failed job.
 
 ---
 
@@ -93,7 +111,9 @@ php artisan queue:retry all
 
 ## Testing with Queues
 
-When using `Fast2sms::fake()`, jobs are **not** dispatched — the fake intercepts calls synchronously. This means your assertions work without needing a queue worker in tests.
+When using `Fast2sms::fake()`, `quick()`, `dlt()` and `send()` do **not** dispatch jobs, even with `queue.enabled=true`.
+Your assertions work without a queue worker.
+`queue()` and the `*Queue()` methods still dispatch, so test those with the `sync` connection or `Queue::fake()`.
 
 ```php
 Fast2sms::fake();

@@ -107,7 +107,7 @@ interface SmsSenderInterface
     /**
      * Schedule the SMS to be sent at a future time.
      *
-     * @param  DateTimeInterface|string $time The schedule time (DateTimeInterface object or YYYY-MM-DD-HH-MM string).
+     * @param  DateTimeInterface|string $time The schedule time (DateTimeInterface object or DD-MM-YYYY-HH-MM, a Unix timestamp or an ISO 8601 date string).
      * @return $this
      *
      * @throws Fast2smsException If the time format is invalid.

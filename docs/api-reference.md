@@ -36,9 +36,41 @@ Fast2sms::quick(
 
 ---
 
-### `otp()`
+### `sendOtp()` / `verifyOtp()` / `resendOtp()`
 
-Send an OTP SMS using a pre-approved template.
+Smart OTP. See [smart-otp.md](smart-otp.md).
+
+```php
+Fast2sms::sendOtp(
+    string $mobile,
+    ?string $otpId = null,
+    ?string $otp = null,
+    ?int $expiry = null,
+    ?int $length = null,
+    array|string|null $variables = null,
+): ResponseInterface
+
+Fast2sms::verifyOtp(string $mobile, string $otp): ResponseInterface
+Fast2sms::resendOtp(string $mobile): ResponseInterface
+```
+
+---
+
+### `deliveryReport()` / `smsLogs()` / `smsSummary()`
+
+Read delivery status and cost without a webhook.
+
+```php
+Fast2sms::deliveryReport(string $requestId): DeliveryReportResponse
+Fast2sms::smsLogs(string|DateTimeInterface $from, string|DateTimeInterface $to, ?int $page = null, ?int $limit = null): DeliveryReportResponse
+Fast2sms::smsSummary(string|DateTimeInterface $from, string|DateTimeInterface $to): ResponseInterface
+```
+
+---
+
+### `otp()` (deprecated)
+
+Fast2SMS has discontinued this API. Use `sendOtp()` or `dlt()`. Will be removed in v3.0.0.
 
 ```php
 Fast2sms::otp(
@@ -51,7 +83,7 @@ Fast2sms::otp(
 
 ### `dlt()`
 
-Send a DLT-registered transactional SMS.
+Send a DLT-registered transactional SMS. `templateId` is the Message ID from DLT Manager.
 
 ```php
 Fast2sms::dlt(
@@ -77,7 +109,9 @@ Fast2sms::to(string|array $numbers)
     ->senderId(string $senderId)
     ->language(SmsLanguage $language)
     ->schedule(string|DateTimeInterface $time)
-    ->send(): ResponseInterface
+    ->udf(string ...$values)
+    ->withDetails(bool $details = true)
+    ->send(): ResponseInterface     // or ->sendNow(), ->queue()
 ```
 
 ---
@@ -128,7 +162,7 @@ The returned `WhatsApp` instance exposes:
 ->getDeliveryReport(string $requestId): WhatsAppResponse
 ->getSummary(string $from, string $to): WhatsAppResponse
 ->getLogs(string $from, string $to): WhatsAppResponse
-->getWabaDetails(string $type = 'sender'): WhatsAppResponse
+->getWabaDetails(string $type = 'number'): WhatsAppResponse
 ->uploadMedia(string $path, string $type): WhatsAppResponse
 ```
 
@@ -183,6 +217,7 @@ Fast2sms::assertWhatsAppSentWithType(WhatsAppType $type): void
 ### Combined Assertions
 
 ```php
+Fast2sms::assertOtpSentTo(string $mobile): void
 Fast2sms::assertNothingSent(): void
 Fast2sms::assertSentCount(int $count): void
 Fast2sms::assertSentTimes(int $count): void
@@ -226,6 +261,15 @@ Fast2sms::events(): array<class-string, string>
 | `message` | `string` | API response message (accessed via `__get` magic) |
 | `data` | `array` | Raw response data (accessed via `__get` magic) |
 
+Both `SmsResponse` and `WhatsAppResponse` have `isQueued()`, which is `true` when the message was handed to the queue.
+
+### `DeliveryReportResponse`
+
+| Method | Type | Description |
+|--------|------|-------------|
+| `statuses()` | `list<DeliveryStatusResponse>` | One entry per recipient |
+| `totalDebited()` | `float` | Cost of the listed messages in ₹ |
+
 ### `WhatsAppResponse`
 
 | Method / Property | Type | Description |
@@ -257,9 +301,9 @@ Fast2sms::events(): array<class-string, string>
 | Case | Value | Description |
 |------|-------|-------------|
 | `DLT` | `dlt` | DLT transactional route |
-| `OTP` | `otp` | OTP route |
+| `OTP` | `otp` | Deprecated: discontinued by Fast2SMS |
 | `QUICK` | `q` | Quick/promotional route |
-| `DLT_MANUAL` | `dlt_manual` | DLT with manual variables |
+| `DLT_MANUAL` | `dlt_manual` | DLT, passing the full approved text |
 
 ### `SmsLanguage`
 
@@ -313,6 +357,7 @@ Fast2sms::events(): array<class-string, string>
 
 | Command | Signature | Description |
 |---------|-----------|-------------|
+| Setup check | `fast2sms:doctor {--offline} {--json}` | Check the setup without sending anything |
 | Balance monitor | `fast2sms:balance {--threshold=} {--json}` | Check wallet balance |
 | WABA details | `fast2sms:waba {type=number} {--json} {--refresh}` | Show WhatsApp Business Account info |
 | Event list | `fast2sms:events {--json}` | List all package events |

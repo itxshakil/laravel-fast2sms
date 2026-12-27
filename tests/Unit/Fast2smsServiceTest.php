@@ -34,7 +34,7 @@ class Fast2smsServiceTest extends TestCase
         $date = new DateTimeImmutable('2026-01-01 10:00:00');
         $fast2sms->schedule($date);
 
-        $this->assertEquals('2026-01-01-10-00', $fast2sms->getScheduleTime());
+        $this->assertEquals((string) $date->getTimestamp(), $fast2sms->getScheduleTime());
     }
 
     #[Test]
@@ -43,7 +43,7 @@ class Fast2smsServiceTest extends TestCase
         $fast2sms = $this->createFast2sms();
 
         $this->expectException(Fast2smsException::class);
-        $this->expectExceptionMessage('Invalid schedule time format. Expected YYYY-MM-DD-HH-MM.');
+        $this->expectExceptionMessage('Invalid schedule time.');
 
         $fast2sms->schedule('2026/01/01 10:00');
     }
@@ -66,12 +66,12 @@ class Fast2smsServiceTest extends TestCase
     }
 
     #[Test]
-    public function it_throws_exception_if_entity_id_missing_for_dlt_manual(): void
+    public function it_throws_exception_if_message_text_missing_for_dlt_manual(): void
     {
         $fast2sms = $this->createFast2sms();
 
         $this->expectException(Fast2smsException::class);
-        $this->expectExceptionMessage('Entity ID is required for DLT.');
+        $this->expectExceptionMessage('The full approved message text is required for DLT Manual.');
 
         $fast2sms->to('9999999999')
             ->route(SmsRoute::DLT_MANUAL)

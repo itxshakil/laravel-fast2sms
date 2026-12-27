@@ -7,6 +7,7 @@ namespace Shakil\Fast2sms\Console\Commands;
 use Illuminate\Console\Command;
 
 use function in_array;
+use function is_array;
 
 use Shakil\Fast2sms\Contracts\WhatsAppInterface;
 use Shakil\Fast2sms\Exceptions\Fast2smsException;
@@ -21,7 +22,7 @@ class WhatsAppWabaDetails extends Command
     protected $signature = 'fast2sms:waba
                           {type=number : The type of details to fetch (number or template)}
                           {--json : Output the result as JSON}
-                          {--refresh : Bypass any cached response and fetch fresh data}';
+                          {--refresh : Has no effect; details are always fetched live}';
 
     /**
      * The console command description.
@@ -59,7 +60,9 @@ class WhatsAppWabaDetails extends Command
                     return self::SUCCESS;
                 }
 
-                if ($data === []) {
+                $rows = $this->rows($data, $type);
+
+                if ($rows === []) {
                     $this->components->warn("No details found for type: {$type}");
 
                     return self::SUCCESS;
@@ -74,7 +77,7 @@ class WhatsAppWabaDetails extends Command
                             $item['number'] ?? '',
                             $item['verified_name'] ?? '',
                             $item['connection_status'] ?? '',
-                        ], $data),
+                        ], $rows),
                     );
                 } else {
                     $this->table(
@@ -82,10 +85,10 @@ class WhatsAppWabaDetails extends Command
                         array_map(fn (array $item): array => [
                             $item['template_name'] ?? '',
                             $item['message_id'] ?? '',
-                            $item['meta_template_id'] ?? '',
+                            $item['meta_template_id'] ?? $item['template_id'] ?? '',
                             $item['status'] ?? '',
                             $item['category'] ?? '',
-                        ], $data),
+                        ], $rows),
                     );
                 }
 
@@ -109,5 +112,21 @@ class WhatsAppWabaDetails extends Command
 
             return self::FAILURE;
         }
+    }
+
+    /**
+     * Find the rows to list: Fast2SMS puts numbers under "data", and templates
+     * under the number they belong to.
+     *
+     * @param  array<int|string, mixed>         $data
+     * @return array<int, array<string, mixed>>
+     */
+    private function rows(array $data, string $type): array
+    {
+        $rows = array_filter($data['data'] ?? $data, is_array(...));
+
+        $templates = $type === 'template' ? array_column($rows, 'templates') : [];
+
+        return array_values($templates === [] ? $rows : array_merge(...$templates));
     }
 }

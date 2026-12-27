@@ -86,7 +86,7 @@ class SmsMessage implements Stringable
     protected bool $flash = false;
 
     /**
-     * The scheduled send time (ISO 8601 or Unix timestamp string).
+     * The scheduled send time (DD-MM-YYYY-HH-MM, a Unix timestamp or an ISO 8601 date).
      */
     protected ?string $scheduleTime = null;
 
@@ -245,7 +245,7 @@ class SmsMessage implements Stringable
     /**
      * Schedule the message for a future send time.
      *
-     * @param  string $scheduleTime ISO 8601 datetime or Unix timestamp string
+     * @param  string $scheduleTime DD-MM-YYYY-HH-MM, a Unix timestamp or an ISO 8601 date
      * @return $this
      */
     public function schedule(string $scheduleTime): self
@@ -403,7 +403,7 @@ class SmsMessage implements Stringable
     }
 
     /**
-     * Send the message immediately.
+     * Send the message, in the background when queued sending is enabled.
      *
      * @throws Fast2smsException
      */
@@ -428,7 +428,10 @@ class SmsMessage implements Stringable
         if ($this->templateId) {
             $service->templateId($this->templateId)
                 ->variables($this->variables ?? []);
-        } else {
+        }
+
+        // On the DLT route the template is the message, so the text is not sent.
+        if (! $this->templateId || $service->getRoute() === SmsRoute::DLT_MANUAL) {
             $service->message((string) $this->content);
         }
 
