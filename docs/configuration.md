@@ -113,6 +113,7 @@ Settings for [Smart OTP](smart-otp.md).
 | `otp.id` | `FAST2SMS_OTP_ID` | `null` | OTP ID from Smart OTP > OTP Template List |
 | `otp.expiry` | `FAST2SMS_OTP_EXPIRY` | `15` | Minutes until a code expires |
 | `otp.length` | `FAST2SMS_OTP_LENGTH` | `6` | Digits in a generated code |
+| `otp.test_code` | `FAST2SMS_OTP_TEST_CODE` | `null` | The one code the `log` driver accepts |
 | `otp.limits.per_mobile` | `FAST2SMS_OTP_LIMIT_PER_MOBILE` | `5` | OTPs per phone number (0 = no limit) |
 | `otp.limits.per_ip` | `FAST2SMS_OTP_LIMIT_PER_IP` | `30` | OTPs per visitor IP (0 = no limit) |
 | `otp.limits.minutes` | `FAST2SMS_OTP_LIMIT_MINUTES` | `10` | The period both limits cover |

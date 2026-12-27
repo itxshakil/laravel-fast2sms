@@ -10,6 +10,7 @@ use InvalidArgumentException;
 
 use function is_array;
 use function is_int;
+use function is_scalar;
 use function is_string;
 
 use Shakil\Fast2sms\Contracts\ResponseInterface;
@@ -59,7 +60,7 @@ class Fast2smsResponse implements ResponseInterface
     public function __get(string $name): mixed
     {
         if ($name === 'requestId') {
-            return $this->data['request_id'] ?? null;
+            return $this->resolveRequestId();
         }
 
         return $this->data[$name] ?? null;
@@ -130,6 +131,13 @@ class Fast2smsResponse implements ResponseInterface
             false, 'false' => false,
             default => null,
         };
+    }
+
+    protected function resolveRequestId(): ?string
+    {
+        $requestId = $this->data['request_id'] ?? null;
+
+        return is_scalar($requestId) ? (string) $requestId : null;
     }
 
     private function message(): string

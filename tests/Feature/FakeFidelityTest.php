@@ -32,7 +32,7 @@ final class FakeFidelityTest extends TestCase
 
         $this->assertSame(['return', 'request_id', 'message'], array_keys($sms));
         $this->assertSame(['status', 'message', 'request_id'], array_keys($template));
-        $this->assertSame(['messaging_product', 'contacts', 'messages', 'request_id'], array_keys($meta));
+        $this->assertSame(['messaging_product', 'contacts', 'messages'], array_keys($meta));
     }
 
     #[Test]

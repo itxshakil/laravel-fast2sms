@@ -126,6 +126,19 @@ No events are fired and nothing is written to `fast2sms_logs`, so codes and phon
 
 ---
 
+## Local Development
+
+With `FAST2SMS_DRIVER=log` no OTP is sent and every code is rejected.
+Set a fixed code to log in with:
+
+```env
+FAST2SMS_OTP_TEST_CODE=424242
+```
+
+Only the `log` driver accepts it, so never use that driver on a server others can reach.
+
+---
+
 ## Testing
 
 ```php

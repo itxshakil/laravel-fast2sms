@@ -431,7 +431,7 @@ class SmsMessage implements Stringable
         }
 
         // On the DLT route the template is the message, so the text is not sent.
-        if (! $this->templateId || $this->route === SmsRoute::DLT_MANUAL) {
+        if (! $this->templateId || $service->getRoute() === SmsRoute::DLT_MANUAL) {
             $service->message((string) $this->content);
         }
 

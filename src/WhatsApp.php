@@ -255,6 +255,17 @@ class WhatsApp extends BaseFast2smsService implements ImmediateWhatsAppSenderInt
     }
 
     /**
+     * Drop a sender that from() set only for a lookup or upload. When a message
+     * is being built, the sender belongs to it and stays.
+     */
+    protected function forgetLookupSender(): void
+    {
+        if ($this->getTo() === null) {
+            $this->fromPhoneNumberId = null;
+        }
+    }
+
+    /**
      * Hook method executed after every API call.
      *
      * Reset the fluent state for the next request.

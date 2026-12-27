@@ -101,7 +101,7 @@ trait ManagesWhatsAppAccount
 
             throw $e;
         } finally {
-            $this->afterApiCall();
+            $this->forgetLookupSender();
         }
     }
 }

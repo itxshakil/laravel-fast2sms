@@ -25,14 +25,14 @@ final class OtpLimiter
             'ip|' . $this->visitorIp() => $this->visitorIp() === null ? 0 : (int) config('fast2sms.otp.limits.per_ip', 30),
         ], static fn (int $max): bool => $max > 0);
 
+        $seconds = 60 * max(1, (int) config('fast2sms.otp.limits.minutes', 10));
+
+        // Count first, then compare: requests that arrive together would all
+        // pass a check made before counting.
         foreach ($limits as $subject => $max) {
-            if ($limiter->tooManyAttempts($this->key($subject), $max)) {
+            if ($limiter->hit($this->key($subject), $seconds) > $max) {
                 throw ThrottleExceededException::tooManyOtps($limiter->availableIn($this->key($subject)));
             }
-        }
-
-        foreach (array_keys($limits) as $subject) {
-            $limiter->hit($this->key($subject), 60 * (int) config('fast2sms.otp.limits.minutes', 10));
         }
     }
 

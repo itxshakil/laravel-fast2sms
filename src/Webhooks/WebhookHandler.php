@@ -72,13 +72,13 @@ class WebhookHandler implements BatchWebhookHandlerInterface, WebhookHandlerInte
             ...Arr::collapse(Arr::wrap(data_get($payload, 'entry.*.changes.*.value.statuses'))),
         ];
 
-        return array_map(static fn (array $status): array => [
+        return array_map(static fn (array $status): array => array_filter([
             'request_id' => $status['msgId'] ?? $status['id'] ?? null,
             'status' => $status['status'] ?? null,
             'status_description' => $status['description'] ?? data_get($status, 'errors.0.title'),
             'delivery_timestamp' => $status['timestamp'] ?? null,
             'mobile' => $status['recipient_id'] ?? null,
-        ] + $payload, array_values(array_filter($statuses, is_array(...))));
+        ], static fn (mixed $value): bool => $value !== null) + $status + $payload, array_values(array_filter($statuses, is_array(...))));
     }
 
     private function dispatch(DeliveryStatusResponse $response): void

@@ -221,12 +221,15 @@ return [
     | limits — OTPs allowed per phone number and per visitor IP in the given
     |          number of minutes. 0 turns a limit off. Many mobile users can
     |          share one IP, so keep per_ip well above per_mobile.
+    | test_code — The one code the log driver accepts, for local development.
+    |             The api driver ignores it.
     |
     */
     'otp' => [
         'id' => env('FAST2SMS_OTP_ID'),
         'expiry' => env('FAST2SMS_OTP_EXPIRY', 15),
         'length' => env('FAST2SMS_OTP_LENGTH', 6),
+        'test_code' => env('FAST2SMS_OTP_TEST_CODE'),
         'limits' => [
             'per_mobile' => env('FAST2SMS_OTP_LIMIT_PER_MOBILE', 5),
             'per_ip' => env('FAST2SMS_OTP_LIMIT_PER_IP', 30),

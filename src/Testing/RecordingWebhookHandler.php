@@ -16,7 +16,7 @@ use Shakil\Fast2sms\Responses\DeliveryStatusResponse;
  * Behaviour is unchanged: events are still dispatched and logs are still
  * reconciled, so listeners and Event::fake() work exactly as in production.
  */
-final class RecordingWebhookHandler implements WebhookHandlerInterface
+final class RecordingWebhookHandler implements BatchWebhookHandlerInterface, WebhookHandlerInterface
 {
     public function __construct(
         private readonly WebhookHandlerInterface $inner,
@@ -27,15 +27,18 @@ final class RecordingWebhookHandler implements WebhookHandlerInterface
     {
         $response = $this->inner->handle($request);
 
-        $handled = $this->inner instanceof BatchWebhookHandlerInterface
-            ? $this->inner->parseAll($request->all())
-            : [$response];
-
-        foreach ($handled as $status) {
+        foreach ($this->parseAll($request->all()) as $status) {
             $this->fake->recordWebhook($status);
         }
 
         return $response;
+    }
+
+    public function parseAll(array $payload): array
+    {
+        return $this->inner instanceof BatchWebhookHandlerInterface
+            ? $this->inner->parseAll($payload)
+            : [$this->inner->parse($payload)];
     }
 
     public function parse(array $payload): DeliveryStatusResponse

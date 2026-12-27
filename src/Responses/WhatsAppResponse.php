@@ -46,6 +46,14 @@ class WhatsAppResponse extends Fast2smsResponse
     }
 
     /**
+     * Meta-format replies may only name the message, not the request.
+     */
+    protected function resolveRequestId(): ?string
+    {
+        return parent::resolveRequestId() ?? $this->data['messages'][0]['id'] ?? null;
+    }
+
+    /**
      * Meta-format replies carry no success flag at all, so a reply without one
      * counts as accepted unless it describes an error.
      */

@@ -653,7 +653,6 @@ class Fast2smsFake
                 'messaging_product' => 'whatsapp',
                 'contacts' => [['input' => $payload['to'] ?? '', 'wa_id' => $payload['to'] ?? '']],
                 'messages' => [['id' => 'wamid.' . $requestId]],
-                'request_id' => $requestId,
             ],
             str_ends_with($path, '/whatsapp') => ['status' => true, 'message' => $message, 'request_id' => $requestId],
             str_ends_with($path, '/otp/verify') => $this->acceptedOtp === null || $this->acceptedOtp === ($payload['otp'] ?? null)

@@ -444,28 +444,26 @@ trait ManagesSms
             $this->numbers = $this->filterValidRecipients($this->numbers);
         }
 
-        $dedupKey = (string) json_encode($this->buildPayloadForRoute());
-        $release = $this->applySendGuards($dedupKey);
-
         // Lets a retry skip the batches that already went out: a job retry shares
         // its send ID, and a repeated call shares its content when dedup is on.
+        $dedupKey = (string) json_encode($this->buildPayloadForRoute());
         $attemptId = $this->sendId ?? ($this->dedupTtl() > 0 ? $dedupKey : null);
 
         $payloads = $this->payloadsForBatches();
-        $response = null;
-        $delivered = 0;
+        $pending = array_filter($payloads, fn (array $payload): bool => ! $this->wasSent($payload, $attemptId));
+
+        // Before the guards: they must not fail a job that has nothing left to send.
+        if ($pending === []) {
+            return SmsResponse::alreadySent();
+        }
+
+        $release = $this->applySendGuards($dedupKey);
+        $remaining = count($pending);
 
         try {
-            foreach ($payloads as $payload) {
-                if ($this->wasSent($payload, $attemptId)) {
-                    $delivered++;
-                    $response = SmsResponse::alreadySent();
-
-                    continue;
-                }
-
-                $response = $this->sendPayload($payload, function () use ($payload, $attemptId, &$delivered): void {
-                    $delivered++;
+            foreach ($pending as $payload) {
+                $response = $this->sendPayload($payload, function () use ($payload, $attemptId, &$remaining): void {
+                    $remaining--;
                     $this->markSent($payload, $attemptId);
                 });
 
@@ -473,15 +471,15 @@ trait ManagesSms
                     break;
                 }
             }
+
+            return $response;
         } finally {
-            if ($delivered < count($payloads)) {
+            if ($remaining > 0) {
                 $release();
             } elseif ($this->sendId === null && $attemptId !== null) {
                 array_walk($payloads, fn (array $payload) => $this->forgetSent($payload, $attemptId));
             }
         }
-
-        return $response ?? throw new Fast2smsException('No API response was received — the recipient list may have been empty after chunking.');
     }
 
     /**

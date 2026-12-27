@@ -164,7 +164,7 @@ trait ManagesWhatsAppActions
                 'messaging_product' => 'whatsapp',
             ]));
         } finally {
-            $this->afterApiCall();
+            $this->forgetLookupSender();
         }
     }
 }

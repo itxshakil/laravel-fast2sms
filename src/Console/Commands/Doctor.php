@@ -240,6 +240,12 @@ class Doctor extends Command
             return;
         }
 
+        if (! config('fast2sms.webhook.auto_route', true)) {
+            $this->add('Webhook', self::OK, 'On, through your own route, which must check who is calling.');
+
+            return;
+        }
+
         $secret = (string) config('fast2sms.webhook.secret');
 
         match (true) {
