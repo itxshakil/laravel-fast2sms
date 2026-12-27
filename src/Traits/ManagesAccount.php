@@ -41,6 +41,6 @@ trait ManagesAccount
      */
     public function dltManager(DltManagerType $type): ResponseInterface
     {
-        return $this->executeApiCall(['type' => $type->value], '/dlt_manager');
+        return $this->client()->get('/dlt_manager', ['type' => $type->value]);
     }
 }

@@ -30,7 +30,7 @@ class WhatsAppTest extends TestCase
     public function it_can_send_a_session_message(): void
     {
         Http::fake([
-            '*/whatsapp-session' => Http::response([
+            '*/whatsapp/*/messages' => Http::response([
                 'return' => true,
                 'success' => true,
                 'message' => 'Message sent successfully',
@@ -49,9 +49,8 @@ class WhatsAppTest extends TestCase
         Http::assertSent(function ($request) {
             $data = $request->data();
 
-            return $request->url() === 'https://www.fast2sms.com/dev/whatsapp-session'
+            return $request->url() === 'https://www.fast2sms.com/dev/whatsapp/v24.0/123456/messages'
                 && ($data['to'] ?? null) === '919876543210'
-                && ($data['phone_number_id'] ?? null) === '123456'
                 && ($data['type'] ?? null) === 'text'
                 && ($data['text']['body'] ?? null) === 'Hello World';
         });

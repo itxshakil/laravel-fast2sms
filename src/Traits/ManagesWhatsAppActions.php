@@ -55,7 +55,7 @@ trait ManagesWhatsAppActions
         $numbers = is_array($numbers) ? $numbers : [$numbers];
         $users = array_map(fn (string $n): array => ['input' => $n], $numbers);
 
-        $phoneNumberId = $this->getFromPhoneNumberId() ?: $this->defaultPhoneNumberId;
+        $phoneNumberId = $this->senderPhoneNumberId();
 
         $payload = [
             'messaging_product' => 'whatsapp',
@@ -81,7 +81,7 @@ trait ManagesWhatsAppActions
         $numbers = is_array($numbers) ? $numbers : [$numbers];
         $users = array_map(static fn (string $n): array => ['input' => $n], $numbers);
 
-        $phoneNumberId = $this->getFromPhoneNumberId() ?: $this->defaultPhoneNumberId;
+        $phoneNumberId = $this->senderPhoneNumberId();
 
         $payload = [
             'messaging_product' => 'whatsapp',
@@ -102,7 +102,7 @@ trait ManagesWhatsAppActions
      */
     public function getBlockedUsers(): WhatsAppResponse
     {
-        $phoneNumberId = $this->getFromPhoneNumberId() ?: $this->defaultPhoneNumberId;
+        $phoneNumberId = $this->senderPhoneNumberId();
 
         $payload = ['phone_number_id' => $phoneNumberId];
 
@@ -158,9 +158,13 @@ trait ManagesWhatsAppActions
     {
         $payload = ['file_path' => $filePath, 'type' => $type, 'messaging_product' => 'whatsapp'];
 
-        return $this->deliver($payload, fn (): ResponseInterface => $this->client()->upload("/whatsapp/{$this->version}/{$this->defaultPhoneNumberId}/media", $filePath, [
-            'type' => $type,
-            'messaging_product' => 'whatsapp',
-        ]));
+        try {
+            return $this->deliver($payload, fn (): ResponseInterface => $this->client()->upload("/whatsapp/{$this->version}/{$this->senderPhoneNumberId()}/media", $filePath, [
+                'type' => $type,
+                'messaging_product' => 'whatsapp',
+            ]));
+        } finally {
+            $this->afterApiCall();
+        }
     }
 }

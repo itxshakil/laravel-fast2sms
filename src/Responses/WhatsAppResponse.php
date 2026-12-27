@@ -8,6 +8,9 @@ use InvalidArgumentException;
 
 use function is_string;
 
+/**
+ * @property-read string|null $requestId
+ */
 class WhatsAppResponse extends Fast2smsResponse
 {
     /**

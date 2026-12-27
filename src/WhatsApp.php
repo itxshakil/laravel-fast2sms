@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Shakil\Fast2sms;
 
 use Closure;
+
+use function is_array;
+
 use Override;
 use Shakil\Fast2sms\Contracts\ClientInterface;
 use Shakil\Fast2sms\Contracts\ImmediateWhatsAppSenderInterface;
@@ -62,6 +65,10 @@ class WhatsApp extends BaseFast2smsService implements ImmediateWhatsAppSenderInt
     /**
      * Send a simplified session message.
      *
+     * The simple format has flat fields (`'text' => 'Hi'`). A body in META format
+     * (`'text' => ['body' => 'Hi']`) is sent with sendMetaMessage() instead,
+     * because only that endpoint documents the nested shape.
+     *
      * Always sent right away, even when queued sending is enabled.
      *
      * @param array<array<string, mixed>, mixed> $messageBody
@@ -73,6 +80,10 @@ class WhatsApp extends BaseFast2smsService implements ImmediateWhatsAppSenderInt
      */
     public function sendSessionMessage(string $to, array $messageBody, ?string $phoneNumberId = null): WhatsAppResponse
     {
+        if (is_array($messageBody[$messageBody['type'] ?? ''] ?? null)) {
+            return $this->sendMetaMessage($to, $messageBody, $phoneNumberId);
+        }
+
         $phoneNumberId ??= $this->defaultPhoneNumberId;
         $payload = array_merge(['to' => $to, 'phone_number_id' => $phoneNumberId], $messageBody);
 
@@ -95,7 +106,7 @@ class WhatsApp extends BaseFast2smsService implements ImmediateWhatsAppSenderInt
     {
         $phoneNumberId ??= $this->defaultPhoneNumberId;
         $version ??= $this->version;
-        $fullPayload = array_merge(['messaging_product' => 'whatsapp', 'to' => $to], $payload);
+        $fullPayload = array_merge(['messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => $to], $payload);
 
         return $this->sendOnce('post', "/whatsapp/{$version}/{$phoneNumberId}/messages", $fullPayload);
     }
@@ -227,12 +238,20 @@ class WhatsApp extends BaseFast2smsService implements ImmediateWhatsAppSenderInt
                 'caption' => $this->getBody(),
             ]),
         };
-        $payload = ['type' => $type->value, $type->value => $content];
 
-        return match ($type) {
-            WhatsAppType::LOCATION, WhatsAppType::REACTION, WhatsAppType::INTERACTIVE => $this->sendMetaMessage($this->getTo() ?? '', $payload, $this->getFromPhoneNumberId()),
-            default => $this->sendSessionMessage($this->getTo() ?? '', $payload, $this->getFromPhoneNumberId()),
-        };
+        return $this->sendMetaMessage(
+            $this->getTo() ?? '',
+            ['type' => $type->value, $type->value => $content],
+            $this->getFromPhoneNumberId(),
+        );
+    }
+
+    /**
+     * The sender chosen with from(), or the default one.
+     */
+    protected function senderPhoneNumberId(): string
+    {
+        return $this->getFromPhoneNumberId() ?: $this->defaultPhoneNumberId;
     }
 
     /**

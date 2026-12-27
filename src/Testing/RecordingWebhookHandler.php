@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shakil\Fast2sms\Testing;
 
 use Illuminate\Http\Request;
+use Shakil\Fast2sms\Contracts\BatchWebhookHandlerInterface;
 use Shakil\Fast2sms\Contracts\WebhookHandlerInterface;
 use Shakil\Fast2sms\Responses\DeliveryStatusResponse;
 
@@ -26,7 +27,13 @@ final class RecordingWebhookHandler implements WebhookHandlerInterface
     {
         $response = $this->inner->handle($request);
 
-        $this->fake->recordWebhook($response);
+        $handled = $this->inner instanceof BatchWebhookHandlerInterface
+            ? $this->inner->parseAll($request->all())
+            : [$response];
+
+        foreach ($handled as $status) {
+            $this->fake->recordWebhook($status);
+        }
 
         return $response;
     }

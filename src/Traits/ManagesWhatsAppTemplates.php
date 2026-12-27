@@ -71,7 +71,8 @@ trait ManagesWhatsAppTemplates
         return $this->deliver($data, fn (): ResponseInterface => match ($method) {
             'get' => $this->client()->get($url, $data),
             'post' => $this->client()->post($url, $data),
-            'delete' => $this->client()->delete($url, $data),
+            // Fast2SMS reads what to delete from the query, not the body.
+            'delete' => $this->client()->delete($data === [] ? $url : $url . '?' . http_build_query($data)),
             default => throw new InvalidArgumentException("Unsupported method: {$method}"),
         });
     }

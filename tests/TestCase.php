@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shakil\Fast2sms\Tests;
 
 use Illuminate\Foundation\Application;
+use Illuminate\Support\Facades\Http;
 use Orchestra\Testbench\TestCase as Orchestra;
 use Shakil\Fast2sms\Fast2smsServiceProvider;
 
@@ -13,7 +14,9 @@ abstract class TestCase extends Orchestra
     protected function setUp(): void
     {
         parent::setUp();
-        // Perform any package-specific setup here
+
+        // No test may reach the live API: a real send costs money.
+        Http::preventStrayRequests();
     }
 
     /**
