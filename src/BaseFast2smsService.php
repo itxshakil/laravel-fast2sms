@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Shakil\Fast2sms;
 
+use Closure;
+use Illuminate\Support\Str;
 use Shakil\Fast2sms\Contracts\ClientInterface;
 use Shakil\Fast2sms\Contracts\ResponseInterface;
+use Shakil\Fast2sms\Contracts\SupportsDuplicateKeyInterface;
 use Shakil\Fast2sms\DataTransferObjects\Fast2smsConfig;
 use Shakil\Fast2sms\Events\LowBalanceDetected;
 use Shakil\Fast2sms\Events\MessageDelivered;
@@ -22,6 +25,11 @@ use Shakil\Fast2sms\Traits\HandlesFaking;
 abstract class BaseFast2smsService
 {
     use HandlesFaking;
+
+    /**
+     * Identifies one logical send across job retries. Null means "a new send".
+     */
+    protected ?string $sendId = null;
 
     /**
      * @param ClientInterface $client The API client.
@@ -59,6 +67,37 @@ abstract class BaseFast2smsService
     protected function executeApiCall(array $payload = [], string $path = '/bulkV2'): ResponseInterface
     {
         return $this->client->post($path, $payload);
+    }
+
+    /**
+     * Dispatch an event unless events are turned off.
+     *
+     * @param Closure():object $event
+     */
+    protected function fireEvent(Closure $event): void
+    {
+        if (config('fast2sms.events.enabled', true)) {
+            event($event());
+        }
+    }
+
+    /**
+     * The client to use for a request that sends a message.
+     *
+     * The key covers the path and payload, so every retry of the same message
+     * repeats it while each batch of a larger send gets its own.
+     *
+     * @param array<string, mixed> $payload
+     */
+    protected function sendingClient(string $path, array $payload): ClientInterface
+    {
+        if (! $this->client instanceof SupportsDuplicateKeyInterface) {
+            return $this->client;
+        }
+
+        $sendId = $this->sendId ?? (string) Str::uuid();
+
+        return $this->client->withDuplicateKey(hash('sha256', $sendId . '|' . $path . '|' . json_encode($payload)));
     }
 
     /**

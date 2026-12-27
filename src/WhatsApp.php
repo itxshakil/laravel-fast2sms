@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace Shakil\Fast2sms;
 
+use Closure;
 use Override;
 use Psr\SimpleCache\InvalidArgumentException;
 use Shakil\Fast2sms\Contracts\ClientInterface;
+use Shakil\Fast2sms\Contracts\ResponseInterface;
 use Shakil\Fast2sms\Contracts\WhatsAppInterface;
 use Shakil\Fast2sms\DataTransferObjects\Fast2smsConfig;
 use Shakil\Fast2sms\Enums\WhatsAppType;
 use Shakil\Fast2sms\Events\WhatsAppFailed;
 use Shakil\Fast2sms\Events\WhatsAppSent;
+use Shakil\Fast2sms\Exceptions\ApiException;
 use Shakil\Fast2sms\Exceptions\DuplicateSendException;
 use Shakil\Fast2sms\Exceptions\InsufficientBalanceException;
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
@@ -74,18 +77,11 @@ class WhatsApp extends BaseFast2smsService implements WhatsAppInterface
         $phoneNumberId ??= $this->defaultPhoneNumberId;
         $payload = array_merge(['to' => $to, 'phone_number_id' => $phoneNumberId], $messageBody);
 
-        try {
-            $response = $this->client->post('/whatsapp-session', $payload);
-            $result = $this->makeWhatsAppResponse($payload, $response->getRawData());
-            $commitDedup();
-
-            return $result;
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($payload, $e));
-            }
-            throw $e;
-        }
+        return $this->deliver(
+            $payload,
+            fn (): ResponseInterface => $this->sendingClient('/whatsapp-session', $payload)->post('/whatsapp-session', $payload),
+            $commitDedup,
+        );
     }
 
     /**
@@ -107,18 +103,13 @@ class WhatsApp extends BaseFast2smsService implements WhatsAppInterface
         $version ??= $this->version;
         $fullPayload = array_merge(['messaging_product' => 'whatsapp', 'to' => $to], $payload);
 
-        try {
-            $response = $this->client->post("/whatsapp/{$version}/{$phoneNumberId}/messages", $fullPayload);
-            $result = $this->makeWhatsAppResponse($fullPayload, $response->getRawData());
-            $commitDedup();
+        $path = "/whatsapp/{$version}/{$phoneNumberId}/messages";
 
-            return $result;
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($fullPayload, $e));
-            }
-            throw $e;
-        }
+        return $this->deliver(
+            $fullPayload,
+            fn (): ResponseInterface => $this->sendingClient($path, $fullPayload)->post($path, $fullPayload),
+            $commitDedup,
+        );
     }
 
     /**
@@ -286,18 +277,32 @@ class WhatsApp extends BaseFast2smsService implements WhatsAppInterface
     }
 
     /**
-     * Create a WhatsAppResponse and dispatch the WhatsAppSent event.
+     * Perform a WhatsApp request and report the outcome as an event.
      *
-     * @param array<string, mixed> $payload
-     * @param array<string, mixed> $data
+     * @param array<string, mixed>        $payload   What the events report.
+     * @param Closure():ResponseInterface $request
+     * @param (Closure():void)|null       $onSuccess Runs before listeners, so a failing listener cannot cause a resend.
+     *
+     * @throws Throwable
      */
-    protected function makeWhatsAppResponse(array $payload, array $data): WhatsAppResponse
+    protected function deliver(array $payload, Closure $request, ?Closure $onSuccess = null): WhatsAppResponse
     {
-        $response = new WhatsAppResponse($data);
+        try {
+            $response = new WhatsAppResponse($request()->getRawData());
+        } catch (Throwable $e) {
+            $this->fireEvent(static fn (): WhatsAppFailed => new WhatsAppFailed($payload, $e));
 
-        if (config('fast2sms.events.enabled', true)) {
-            event(new WhatsAppSent($payload, $response));
+            throw $e;
         }
+
+        if (! $response->isSuccess()) {
+            $this->fireEvent(static fn (): WhatsAppFailed => new WhatsAppFailed($payload, ApiException::fromRefusal($response), $response->getRawData()));
+
+            return $response;
+        }
+
+        $onSuccess instanceof Closure && $onSuccess();
+        $this->fireEvent(static fn (): WhatsAppSent => new WhatsAppSent($payload, $response));
 
         return $response;
     }

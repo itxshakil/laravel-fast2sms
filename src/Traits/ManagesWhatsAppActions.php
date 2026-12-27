@@ -6,7 +6,7 @@ namespace Shakil\Fast2sms\Traits;
 
 use function is_array;
 
-use Shakil\Fast2sms\Events\WhatsAppFailed;
+use Shakil\Fast2sms\Contracts\ResponseInterface;
 use Shakil\Fast2sms\Responses\WhatsAppResponse;
 use Throwable;
 
@@ -99,12 +99,7 @@ trait ManagesWhatsAppActions
         ];
 
         try {
-            return $this->makeWhatsAppResponse($payload, $this->client->post("/whatsapp/{$this->version}/{$phoneNumberId}/block_users", $payload)->getRawData());
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($payload, $e));
-            }
-            throw $e;
+            return $this->deliver($payload, fn (): ResponseInterface => $this->client->post("/whatsapp/{$this->version}/{$phoneNumberId}/block_users", $payload));
         } finally {
             $this->afterApiCall();
         }
@@ -130,12 +125,7 @@ trait ManagesWhatsAppActions
         ];
 
         try {
-            return $this->makeWhatsAppResponse($payload, $this->client->delete("/whatsapp/{$this->version}/{$phoneNumberId}/block_users", $payload)->getRawData());
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($payload, $e));
-            }
-            throw $e;
+            return $this->deliver($payload, fn (): ResponseInterface => $this->client->delete("/whatsapp/{$this->version}/{$phoneNumberId}/block_users", $payload));
         } finally {
             $this->afterApiCall();
         }
@@ -153,12 +143,7 @@ trait ManagesWhatsAppActions
         $payload = ['phone_number_id' => $phoneNumberId];
 
         try {
-            return $this->makeWhatsAppResponse($payload, $this->client->get("/whatsapp/{$this->version}/{$phoneNumberId}/block_users")->getRawData());
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($payload, $e));
-            }
-            throw $e;
+            return $this->deliver($payload, fn (): ResponseInterface => $this->client->get("/whatsapp/{$this->version}/{$phoneNumberId}/block_users"));
         } finally {
             $this->afterApiCall();
         }
@@ -173,14 +158,7 @@ trait ManagesWhatsAppActions
     {
         $payload = ['request_id' => $requestId];
 
-        try {
-            return $this->makeWhatsAppResponse($payload, $this->client->get("/whatsapp/{$requestId}")->getRawData());
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($payload, $e));
-            }
-            throw $e;
-        }
+        return $this->deliver($payload, fn (): ResponseInterface => $this->client->get("/whatsapp/{$requestId}"));
     }
 
     /**
@@ -192,14 +170,7 @@ trait ManagesWhatsAppActions
     {
         $payload = ['from' => $from, 'to' => $to];
 
-        try {
-            return $this->makeWhatsAppResponse($payload, $this->client->get('/whatsapp_logs', $payload)->getRawData());
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($payload, $e));
-            }
-            throw $e;
-        }
+        return $this->deliver($payload, fn (): ResponseInterface => $this->client->get('/whatsapp_logs', $payload));
     }
 
     /**
@@ -211,14 +182,7 @@ trait ManagesWhatsAppActions
     {
         $payload = ['from' => $from, 'to' => $to];
 
-        try {
-            return $this->makeWhatsAppResponse($payload, $this->client->get('/whatsapp_summary', $payload)->getRawData());
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($payload, $e));
-            }
-            throw $e;
-        }
+        return $this->deliver($payload, fn (): ResponseInterface => $this->client->get('/whatsapp_summary', $payload));
     }
 
     /**
@@ -230,16 +194,9 @@ trait ManagesWhatsAppActions
     {
         $payload = ['file_path' => $filePath, 'type' => $type, 'messaging_product' => 'whatsapp'];
 
-        try {
-            return $this->makeWhatsAppResponse($payload, $this->client->upload("/whatsapp/{$this->version}/{$this->defaultPhoneNumberId}/media", $filePath, [
-                'type' => $type,
-                'messaging_product' => 'whatsapp',
-            ])->getRawData());
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new WhatsAppFailed($payload, $e));
-            }
-            throw $e;
-        }
+        return $this->deliver($payload, fn (): ResponseInterface => $this->client->upload("/whatsapp/{$this->version}/{$this->defaultPhoneNumberId}/media", $filePath, [
+            'type' => $type,
+            'messaging_product' => 'whatsapp',
+        ]));
     }
 }

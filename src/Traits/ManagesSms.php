@@ -12,12 +12,15 @@ use Shakil\Fast2sms\DataTransferObjects\SmsParameters;
 use Shakil\Fast2sms\Enums\SmsLanguage;
 use Shakil\Fast2sms\Enums\SmsRoute;
 use Shakil\Fast2sms\Events\SmsFailed;
+use Shakil\Fast2sms\Events\SmsSent;
+use Shakil\Fast2sms\Exceptions\ApiException;
 use Shakil\Fast2sms\Exceptions\DuplicateSendException;
 use Shakil\Fast2sms\Exceptions\Fast2smsException;
 use Shakil\Fast2sms\Exceptions\InsufficientBalanceException;
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
 use Shakil\Fast2sms\Exceptions\ValidationException;
 use Shakil\Fast2sms\Jobs\SendSmsJob;
+use Shakil\Fast2sms\Responses\SmsResponse;
 use Throwable;
 
 trait ManagesSms
@@ -422,21 +425,15 @@ trait ManagesSms
 
         $commitDedup = $this->applySendGuards(implode(',', $this->numbers) . '|' . $this->message . '|' . $this->route->value);
 
-        $chunks = $this->chunkRecipients($this->numbers);
         $response = null;
-        $payload = [];
 
-        try {
-            foreach ($chunks as $chunk) {
-                $this->numbers = $chunk;
-                $payload = $this->buildPayloadForRoute();
-                $response = $this->executeApiCall($payload);
+        foreach ($this->chunkRecipients($this->numbers) as $chunk) {
+            $this->numbers = $chunk;
+            $response = $this->sendPayload($this->buildPayloadForRoute());
+
+            if (! $response->isSuccess()) {
+                return $response;
             }
-        } catch (Throwable $e) {
-            if (config('fast2sms.events.enabled', true)) {
-                event(new SmsFailed($payload, $e));
-            }
-            throw $e;
         }
 
         if ($response === null) {
@@ -444,6 +441,30 @@ trait ManagesSms
         }
 
         $commitDedup();
+
+        return $response;
+    }
+
+    /**
+     * Post one payload and report the outcome as an event.
+     *
+     * @param array<string, mixed> $payload
+     *
+     * @throws Throwable
+     */
+    protected function sendPayload(array $payload): ResponseInterface
+    {
+        try {
+            $response = $this->sendingClient('/bulkV2', $payload)->post('/bulkV2', $payload);
+        } catch (Throwable $e) {
+            $this->fireEvent(static fn (): SmsFailed => new SmsFailed($payload, $e));
+
+            throw $e;
+        }
+
+        $this->fireEvent(static fn (): SmsFailed|SmsSent => $response->isSuccess() && $response instanceof SmsResponse
+            ? new SmsSent($payload, $response)
+            : new SmsFailed($payload, ApiException::fromRefusal($response), $response->getRawData()));
 
         return $response;
     }

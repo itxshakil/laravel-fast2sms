@@ -12,6 +12,8 @@ use Shakil\Fast2sms\Events\WhatsAppSent;
 class ResponseFactory
 {
     /**
+     * Build a typed response and dispatch the matching "sent" event.
+     *
      * @param array<string, mixed> $payload
      * @param array<string, mixed> $data
      */
@@ -20,43 +22,35 @@ class ResponseFactory
         array $data,
         ResponseType $type = ResponseType::Generic,
     ): ResponseInterface {
-        return match ($type) {
-            ResponseType::WalletBalance => new WalletBalanceResponse($data),
-            ResponseType::Sms => self::makeSmsResponse($payload, $data),
-            ResponseType::DltManager => new DltManagerResponse($data),
-            ResponseType::WhatsApp => self::makeWhatsAppResponse($payload, $data),
-            ResponseType::Generic => self::fallbackDetect($payload, $data),
-        };
-    }
-
-    /**
-     * @param array<string, mixed> $payload
-     * @param array<string, mixed> $data
-     */
-    private static function makeSmsResponse(array $payload, array $data): SmsResponse
-    {
-        $smsResponse = new SmsResponse($data);
+        $response = self::parse($data, $type);
 
         if (config('fast2sms.events.enabled', true)) {
-            event(new SmsSent($payload, $smsResponse));
-        }
-
-        return $smsResponse;
-    }
-
-    /**
-     * @param array<string, mixed> $payload
-     * @param array<string, mixed> $data
-     */
-    private static function makeWhatsAppResponse(array $payload, array $data): WhatsAppResponse
-    {
-        $response = new WhatsAppResponse($data);
-
-        if (config('fast2sms.events.enabled', true)) {
-            event(new WhatsAppSent($payload, $response));
+            match (true) {
+                $response instanceof SmsResponse => event(new SmsSent($payload, $response)),
+                $response instanceof WhatsAppResponse => event(new WhatsAppSent($payload, $response)),
+                default => null,
+            };
         }
 
         return $response;
+    }
+
+    /**
+     * Build a typed response without side effects.
+     *
+     * @param array<string, mixed> $data
+     */
+    public static function parse(
+        array $data,
+        ResponseType $type = ResponseType::Generic,
+    ): ResponseInterface {
+        return match ($type) {
+            ResponseType::WalletBalance => new WalletBalanceResponse($data),
+            ResponseType::Sms => new SmsResponse($data),
+            ResponseType::DltManager => new DltManagerResponse($data),
+            ResponseType::WhatsApp => new WhatsAppResponse($data),
+            ResponseType::Generic => self::fallbackDetect($data),
+        };
     }
 
     /**
@@ -73,17 +67,16 @@ class ResponseFactory
      * instantiated silently. Prefer passing an explicit ResponseType at every call
      * site that knows the expected response type to avoid relying on this fallback.
      *
-     * @param array<string, mixed> $payload
      * @param array<string, mixed> $data
      */
-    private static function fallbackDetect(array $payload, array $data): ResponseInterface
+    private static function fallbackDetect(array $data): ResponseInterface
     {
         if (isset($data['wallet'])) {
             return new WalletBalanceResponse($data);
         }
 
         if (isset($data['request_id'])) {
-            return self::makeSmsResponse($payload, $data);
+            return new SmsResponse($data);
         }
 
         if (isset($data['success'], $data['data'])) {

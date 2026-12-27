@@ -9,7 +9,6 @@ use function count;
 use InvalidArgumentException;
 
 use function is_array;
-use function is_bool;
 use function is_int;
 use function is_string;
 
@@ -43,7 +42,9 @@ class Fast2smsResponse implements ResponseInterface
             throw new InvalidArgumentException('Response data must contain "return" or "success" key.');
         }
 
-        if (! is_bool($this->data['return'] ?? $this->data['success'])) {
+        $success = self::toBool($this->data['return'] ?? $this->data['success']);
+
+        if ($success === null) {
             throw new InvalidArgumentException('"return" or "success" key must be a boolean.');
         }
 
@@ -51,7 +52,7 @@ class Fast2smsResponse implements ResponseInterface
             throw new InvalidArgumentException('"status_code" key must be an integer.');
         }
 
-        $this->success = $this->data['return'] ?? $this->data['success'];
+        $this->success = $success;
         $this->message = $this->message();
     }
 
@@ -110,6 +111,19 @@ class Fast2smsResponse implements ResponseInterface
         return $this->data;
     }
 
+    /**
+     * Read a flag that Fast2SMS documents as a string ("true") but usually
+     * sends as a boolean. Returns null when the value is neither.
+     */
+    protected static function toBool(mixed $value): ?bool
+    {
+        return match ($value) {
+            true, 'true' => true,
+            false, 'false' => false,
+            default => null,
+        };
+    }
+
     private function message(): string
     {
         if (isset($this->data['message']) && is_string($this->data['message'])) {
@@ -117,7 +131,9 @@ class Fast2smsResponse implements ResponseInterface
         }
 
         if (isset($this->data['message']) && is_array($this->data['message']) && count($this->data['message']) > 0) {
-            return $this->data['message'][array_key_first($this->data['message'])];
+            $first = $this->data['message'][array_key_first($this->data['message'])];
+
+            return is_string($first) ? $first : (string) json_encode($first);
         }
 
         $errorMessage = $this->getErrorMessage();

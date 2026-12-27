@@ -6,7 +6,6 @@ namespace Shakil\Fast2sms\Responses;
 
 use InvalidArgumentException;
 
-use function is_bool;
 use function is_string;
 
 class WhatsAppResponse extends Fast2smsResponse
@@ -22,13 +21,23 @@ class WhatsAppResponse extends Fast2smsResponse
             throw new InvalidArgumentException('Response data cannot be empty.');
         }
 
-        $this->success = $this->data['success'] ?? $this->data['status'] ?? $this->data['return'] ?? false;
+        $this->success = $this->resolveSuccess();
+        $this->message = $this->extractWhatsAppMessage();
+    }
 
-        if (! is_bool($this->success)) {
-            $this->success = (bool) $this->success;
+    /**
+     * Meta-format replies carry no success flag at all, so a reply without one
+     * counts as accepted unless it describes an error.
+     */
+    private function resolveSuccess(): bool
+    {
+        $flag = $this->data['success'] ?? $this->data['status'] ?? $this->data['return'] ?? null;
+
+        if ($flag === null) {
+            return ! isset($this->data['error']);
         }
 
-        $this->message = $this->extractWhatsAppMessage();
+        return self::toBool($flag) ?? (bool) $flag;
     }
 
     private function extractWhatsAppMessage(): string

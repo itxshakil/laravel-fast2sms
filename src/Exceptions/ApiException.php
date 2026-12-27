@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Shakil\Fast2sms\Exceptions;
 
+use function is_int;
+
+use Shakil\Fast2sms\Contracts\ResponseInterface;
 use Throwable;
 
 /**
@@ -21,6 +24,21 @@ class ApiException extends Fast2smsException
         ?Throwable $previous = null,
     ) {
         parent::__construct($message, $statusCode, $previous);
+    }
+
+    /**
+     * Describe a send that Fast2SMS refused in the body of a successful reply.
+     */
+    public static function fromRefusal(ResponseInterface $response): self
+    {
+        $data = $response->getRawData();
+        $statusCode = $data['status_code'] ?? null;
+
+        return new self(
+            $response->getMessage() ?? 'Fast2sms refused the request.',
+            is_int($statusCode) ? $statusCode : 400,
+            $data,
+        );
     }
 
     /**

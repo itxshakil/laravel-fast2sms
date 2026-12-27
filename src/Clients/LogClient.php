@@ -7,6 +7,7 @@ namespace Shakil\Fast2sms\Clients;
 use Illuminate\Support\Facades\Log;
 use Shakil\Fast2sms\Contracts\ClientInterface;
 use Shakil\Fast2sms\Contracts\ResponseInterface;
+use Shakil\Fast2sms\Enums\ResponseType;
 use Shakil\Fast2sms\Responses\ResponseFactory;
 
 class LogClient implements ClientInterface
@@ -80,6 +81,6 @@ class LogClient implements ClientInterface
             ];
         }
 
-        return ResponseFactory::make($payload, $mockData);
+        return ResponseFactory::parse($mockData, ResponseType::fromPath($path));
     }
 }
