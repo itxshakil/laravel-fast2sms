@@ -31,9 +31,9 @@ return [
     |--------------------------------------------------------------------------
     |
     | This defines the default SMS route to use.
-    | Options: 'dlt', 'otp', 'q' (Quick SMS).
+    | Options: 'dlt', 'dlt_manual', 'q' (Quick SMS).
     | 'dlt' is for DLT approved transactional/promotional SMS.
-    | 'otp' is for OTP SMS.
+    | 'dlt_manual' is for DLT SMS where you pass the full approved text.
     | 'q' is for Quick SMS (no DLT, random sender ID, higher cost).
     |
     */
@@ -99,7 +99,8 @@ return [
     | Defaults to the application's default queue connection.
     | Example: FAST2SMS_QUEUE_CONNECTION=redis
     |
-    | name — The queue name to push jobs onto.
+    | name — The queue name to push jobs onto. 'default' means the default
+    | queue of the connection.
     | Example: FAST2SMS_QUEUE_NAME=sms
     |
     | tries — Maximum number of attempts before a job is marked as failed.
@@ -142,7 +143,7 @@ return [
     /*
      * Deduplication / Idempotency Guard
      *
-     * When enabled, a hash of (recipients + message + route) is stored in the
+     * When enabled, a hash of the whole request is stored in the
      * cache for `ttl` seconds. A second identical call within that window throws
      * DuplicateSendException instead of hitting the API again.
      */
@@ -200,6 +201,14 @@ return [
     ],
 
     /*
+     * Balance Alert
+     *
+     * The balance in rupees at which the `fast2sms:balance` command warns, when
+     * it is run without --threshold.
+     */
+    'balance_threshold' => env('FAST2SMS_BALANCE_ALERT_THRESHOLD', 1000),
+
+    /*
     |--------------------------------------------------------------------------
     | WhatsApp Settings
     |--------------------------------------------------------------------------
@@ -211,6 +220,8 @@ return [
         'default_phone_number_id' => env('FAST2SMS_WHATSAPP_PHONE_NUMBER_ID', ''),
         'default_waba_id' => env('FAST2SMS_WHATSAPP_WABA_ID', ''),
         'version' => env('FAST2SMS_WHATSAPP_VERSION', 'v24.0'),
+        // Language code for templates sent with components().
+        'language' => env('FAST2SMS_WHATSAPP_LANGUAGE', 'en_US'),
     ],
 
     /*

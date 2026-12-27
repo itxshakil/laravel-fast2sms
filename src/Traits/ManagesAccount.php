@@ -22,11 +22,10 @@ trait ManagesAccount
         /** @var WalletBalanceResponse $response */
         $response = $this->executeApiCall([], '/wallet');
 
-        if ($threshold !== null) {
-            $balance = $response->balance;
-            if (($balance <= $threshold) && config('fast2sms.events.enabled', true)) {
-                event(new LowBalanceDetected($balance, $threshold));
-            }
+        $balance = $response->balance;
+
+        if ($threshold !== null && $balance !== null && $balance <= $threshold) {
+            $this->fireEvent(static fn (): LowBalanceDetected => new LowBalanceDetected($balance, $threshold));
         }
 
         return $response;
