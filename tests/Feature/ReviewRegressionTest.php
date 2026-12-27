@@ -12,16 +12,22 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\Test;
 use Shakil\Fast2sms\Contracts\BatchWebhookHandlerInterface;
+use Shakil\Fast2sms\Contracts\ClientInterface;
+use Shakil\Fast2sms\Contracts\ImmediateSmsSenderInterface;
+use Shakil\Fast2sms\Contracts\ResponseInterface;
 use Shakil\Fast2sms\DataTransferObjects\SmsParameters;
 use Shakil\Fast2sms\Enums\SmsRoute;
 use Shakil\Fast2sms\Events\LowBalanceDetected;
+use Shakil\Fast2sms\Events\SmsSent;
 use Shakil\Fast2sms\Exceptions\ApiException;
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
 use Shakil\Fast2sms\Facades\Fast2sms;
 use Shakil\Fast2sms\Jobs\SendSmsJob;
 use Shakil\Fast2sms\Notifications\Messages\SmsMessage;
+use Shakil\Fast2sms\Responses\ResponseFactory;
 use Shakil\Fast2sms\Support\OtpLimiter;
 use Shakil\Fast2sms\Support\SendRateThrottle;
 use Shakil\Fast2sms\Tests\TestCase;
@@ -215,6 +221,35 @@ final class ReviewRegressionTest extends TestCase
         }
 
         $this->assertSame([[60, 60], [60, 60], [60, 120], [60, 120], [60, 180]], $delays);
+    }
+
+    #[Test]
+    public function a_long_backlog_stays_within_the_longest_delay_sqs_allows(): void
+    {
+        Queue::fake();
+        $service = $this->createStub(ImmediateSmsSenderInterface::class);
+        $exception = ThrottleExceededException::limitReached(60, 60);
+        $exception->backlogDelay = 5000;
+        $service->method('sendParameters')->willThrowException($exception);
+        $job = new SendSmsJob(new SmsParameters(['9876543210'], 'Hi', SmsRoute::QUICK));
+        $job->setJob($this->createStub(Job::class));
+
+        $job->handle($service);
+
+        Queue::assertPushed(SendSmsJob::class, static fn (SendSmsJob $copy): bool => $copy->delay === 900);
+    }
+
+    #[Test]
+    public function a_custom_client_using_the_factory_fires_one_event(): void
+    {
+        Event::fake([SmsSent::class]);
+        $client = $this->createStub(ClientInterface::class);
+        $client->method('post')->willReturnCallback(static fn (string $path, array $payload): ResponseInterface => ResponseFactory::make($payload, self::SMS_OK));
+        $this->app->instance(ClientInterface::class, $client);
+
+        Fast2sms::quick('9876543210', 'Hi');
+
+        Event::assertDispatchedTimes(SmsSent::class, 1);
     }
 
     /**

@@ -210,6 +210,24 @@ final class SmartOtpTest extends TestCase
     }
 
     #[Test]
+    public function a_blocked_visitor_cannot_use_up_other_peoples_limits(): void
+    {
+        config(['fast2sms.otp.limits.per_ip' => 1, 'fast2sms.otp.limits.per_mobile' => 1]);
+        Http::fake(['*' => Http::response(self::SENT)]);
+        $this->visitFrom('203.0.113.5');
+        $this->sms()->sendOtp('9876543210');
+
+        try {
+            $this->sms()->sendOtp('9123456789');
+            $this->fail('The visitor should be blocked.');
+        } catch (ThrottleExceededException) {
+        }
+
+        $this->visitFrom('203.0.113.6');
+        $this->assertTrue($this->sms()->sendOtp('9123456789')->isSuccess());
+    }
+
+    #[Test]
     public function the_limits_can_be_turned_off(): void
     {
         config(['fast2sms.otp.limits.per_mobile' => 0, 'fast2sms.otp.limits.per_ip' => 0]);

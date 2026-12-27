@@ -6,41 +6,17 @@ namespace Shakil\Fast2sms\Responses;
 
 use Shakil\Fast2sms\Contracts\ResponseInterface;
 use Shakil\Fast2sms\Enums\ResponseType;
-use Shakil\Fast2sms\Events\SmsSent;
-use Shakil\Fast2sms\Events\WhatsAppSent;
 
 class ResponseFactory
 {
     /**
-     * Build a typed response and dispatch the matching "sent" event.
+     * Build a typed response. The service that sent the request fires the events.
      *
      * @param array<string, mixed> $payload
      * @param array<string, mixed> $data
      */
     public static function make(
         array $payload,
-        array $data,
-        ResponseType $type = ResponseType::Generic,
-    ): ResponseInterface {
-        $response = self::parse($data, $type);
-
-        if (config('fast2sms.events.enabled', true)) {
-            match (true) {
-                $response instanceof SmsResponse => event(new SmsSent($payload, $response)),
-                $response instanceof WhatsAppResponse => event(new WhatsAppSent($payload, $response)),
-                default => null,
-            };
-        }
-
-        return $response;
-    }
-
-    /**
-     * Build a typed response without side effects.
-     *
-     * @param array<string, mixed> $data
-     */
-    public static function parse(
         array $data,
         ResponseType $type = ResponseType::Generic,
     ): ResponseInterface {

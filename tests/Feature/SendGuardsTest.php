@@ -104,13 +104,16 @@ final class SendGuardsTest extends TestCase
     }
 
     #[Test]
-    public function a_refused_batch_is_not_hidden_by_a_later_one(): void
+    public function a_refused_batch_neither_stops_nor_is_hidden_by_the_next_one(): void
     {
         config(['fast2sms.recipients.batch_size' => 1]);
         Http::fake(['*' => Http::sequence()->push(['return' => false, 'message' => 'Blocked'])->push(self::SMS_OK)]);
 
-        $this->assertFalse($this->sms()->quick(['9876543210', '9123456789'], 'Hi')->isSuccess());
-        Http::assertSentCount(1);
+        $response = $this->sms()->quick(['9876543210', '9123456789'], 'Hi');
+
+        $this->assertFalse($response->isSuccess());
+        $this->assertSame('Blocked', $response->getMessage());
+        Http::assertSentCount(2);
     }
 
     #[Test]

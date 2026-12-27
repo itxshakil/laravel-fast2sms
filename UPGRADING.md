@@ -43,6 +43,7 @@ Consider regenerating it.
 
 - A send that Fast2SMS refuses with HTTP 200 now fires `SmsFailed` or `WhatsAppFailed` instead of the sent event.
 - A WhatsApp send no longer fires `SmsSent` as well as `WhatsAppSent`.
+- `ResponseFactory::make()` no longer fires events. The service fires them, so a custom `ClientInterface` that uses the factory still gets one event per send.
 
 ### Guards
 

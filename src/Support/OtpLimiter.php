@@ -20,12 +20,16 @@ final class OtpLimiter
     public function hit(string $mobile): void
     {
         $limiter = app(RateLimiter::class);
-        $limits = ['mobile|' . $mobile => (int) config('fast2sms.otp.limits.per_mobile', 5)];
+        $limits = [];
         $ip = $this->visitorIp();
 
+        // The visitor comes first: one who is blocked must not be able to use up
+        // the limits of other people's numbers.
         if ($ip !== null) {
             $limits['ip|' . $ip] = (int) config('fast2sms.otp.limits.per_ip', 30);
         }
+
+        $limits['mobile|' . $mobile] = (int) config('fast2sms.otp.limits.per_mobile', 5);
 
         $seconds = 60 * max(1, (int) config('fast2sms.otp.limits.minutes', 10));
 

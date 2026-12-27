@@ -23,6 +23,11 @@ use Throwable;
 trait HandlesSendJob
 {
     /**
+     * Amazon SQS rejects a longer delay. A job that wakes too early waits again.
+     */
+    private const int MAX_DELAY = 900;
+
+    /**
      * Attempts before the job fails. Null leaves it to the worker's --tries.
      */
     public ?int $tries = null;
@@ -76,7 +81,7 @@ trait HandlesSendJob
     {
         $copy = clone $this;
         $copy->job = null;
-        $copy->delay($seconds);
+        $copy->delay(min($seconds, self::MAX_DELAY));
 
         dispatch($copy);
 

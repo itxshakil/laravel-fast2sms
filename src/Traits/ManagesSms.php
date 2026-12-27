@@ -457,6 +457,7 @@ trait ManagesSms
 
         $release = $this->applySendGuards($dedupKey);
         $remaining = count($pending);
+        $refusal = null;
 
         try {
             foreach ($pending as $payload) {
@@ -466,11 +467,11 @@ trait ManagesSms
                 });
 
                 if (! $response->isSuccess()) {
-                    break;
+                    $refusal ??= $response;
                 }
             }
 
-            return $response;
+            return $refusal ?? $response;
         } finally {
             if ($remaining > 0) {
                 $release();

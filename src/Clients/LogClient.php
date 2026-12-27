@@ -90,6 +90,6 @@ class LogClient implements ClientInterface
                 : ['return' => false, 'status_code' => 400, 'message' => 'The log driver sends no OTPs. Set FAST2SMS_OTP_TEST_CODE to accept a fixed code.'];
         }
 
-        return ResponseFactory::parse($mockData, ResponseType::fromPath($path));
+        return ResponseFactory::make($payload, $mockData, ResponseType::fromPath($path));
     }
 }
