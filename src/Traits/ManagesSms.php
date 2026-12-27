@@ -31,6 +31,7 @@ trait ManagesSms
 {
     use AppliesSendGuards;
     use HasQueueing;
+    use ManagesSmsTracking;
     use ManagesSmsValidation;
 
     /**
@@ -389,7 +390,11 @@ trait ManagesSms
      */
     protected function fillParameters(SmsParameters $parameters): void
     {
-        $this->to($parameters->numbers)->route($parameters->route)->flash($parameters->flash);
+        $this->to($parameters->numbers)
+            ->route($parameters->route)
+            ->flash($parameters->flash)
+            ->udf(...$parameters->udf)
+            ->withDetails($parameters->details);
 
         $this->message = $parameters->message;
         $this->entityId = $parameters->entityId;
@@ -551,6 +556,8 @@ trait ManagesSms
         $this->variablesValues = null;
         $this->flash = false;
         $this->scheduleTime = null;
+        $this->udf = [];
+        $this->details = false;
         $this->language = SmsLanguage::ENGLISH;
 
         $this->resetQueueConfig();

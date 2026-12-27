@@ -56,6 +56,7 @@ trait ManagesSmsValidation
             $base,
             $this->resolveBuilder()->build($this),
             $this->scheduleTime ? ['schedule_time' => $this->scheduleTime] : [],
+            $this->trackingPayload(),
         );
     }
 

@@ -67,6 +67,14 @@ final readonly class DeliveryStatusResponse implements ResponseInterface
     }
 
     /**
+     * The value attached to the message with udf(), numbered 1 to 3.
+     */
+    public function udf(int $number): ?string
+    {
+        return self::string($this->data, "udf{$number}");
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function getRawData(): array

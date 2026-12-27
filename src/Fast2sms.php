@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Shakil\Fast2sms;
 
 use Override;
+use Shakil\Fast2sms\Contracts\DeliveryReportsInterface;
 use Shakil\Fast2sms\Contracts\Fast2smsInterface;
 use Shakil\Fast2sms\Contracts\ImmediateSmsSenderInterface;
 use Shakil\Fast2sms\Contracts\ResponseInterface;
 use Shakil\Fast2sms\Contracts\SmartOtpInterface;
+use Shakil\Fast2sms\Contracts\SmsTrackingInterface;
 use Shakil\Fast2sms\Contracts\WhatsAppInterface;
 use Shakil\Fast2sms\DataTransferObjects\SmsParameters;
 use Shakil\Fast2sms\Exceptions\DuplicateSendException;
@@ -18,6 +20,7 @@ use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
 use Shakil\Fast2sms\Exceptions\ValidationException;
 use Shakil\Fast2sms\Responses\SmsResponse;
 use Shakil\Fast2sms\Traits\ManagesAccount;
+use Shakil\Fast2sms\Traits\ManagesDeliveryReports;
 use Shakil\Fast2sms\Traits\ManagesSmartOtp;
 use Shakil\Fast2sms\Traits\ManagesSms;
 use Shakil\Fast2sms\Traits\ManagesWebhooks;
@@ -30,9 +33,10 @@ use Throwable;
  * such as Quick, DLT, and OTP, as well as checking wallet balance and
  * retrieving DLT manager details.
  */
-class Fast2sms extends BaseFast2smsService implements Fast2smsInterface, ImmediateSmsSenderInterface, SmartOtpInterface
+class Fast2sms extends BaseFast2smsService implements DeliveryReportsInterface, Fast2smsInterface, ImmediateSmsSenderInterface, SmartOtpInterface, SmsTrackingInterface
 {
     use ManagesAccount;
+    use ManagesDeliveryReports;
     use ManagesSmartOtp;
     use ManagesSms;
     use ManagesWebhooks;

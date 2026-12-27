@@ -11,17 +11,20 @@ use Shakil\Fast2sms\Channels\SmsChannel;
 use Shakil\Fast2sms\Channels\WhatsAppChannel;
 use Shakil\Fast2sms\Clients\HttpClient;
 use Shakil\Fast2sms\Clients\LogClient;
+use Shakil\Fast2sms\Console\Commands\Doctor;
 use Shakil\Fast2sms\Console\Commands\GenerateIdeHelper;
 use Shakil\Fast2sms\Console\Commands\ListEvents;
 use Shakil\Fast2sms\Console\Commands\MonitorSmsBalance;
 use Shakil\Fast2sms\Console\Commands\WhatsAppWabaDetails;
 use Shakil\Fast2sms\Contracts\AccountManagerInterface;
 use Shakil\Fast2sms\Contracts\ClientInterface;
+use Shakil\Fast2sms\Contracts\DeliveryReportsInterface;
 use Shakil\Fast2sms\Contracts\Fast2smsInterface;
 use Shakil\Fast2sms\Contracts\ImmediateSmsSenderInterface;
 use Shakil\Fast2sms\Contracts\ImmediateWhatsAppSenderInterface;
 use Shakil\Fast2sms\Contracts\SmartOtpInterface;
 use Shakil\Fast2sms\Contracts\SmsSenderInterface;
+use Shakil\Fast2sms\Contracts\SmsTrackingInterface;
 use Shakil\Fast2sms\Contracts\WebhookHandlerInterface;
 use Shakil\Fast2sms\Contracts\WebhookManagerInterface;
 use Shakil\Fast2sms\Contracts\WhatsAppAccountInterface;
@@ -49,7 +52,9 @@ class Fast2smsServiceProvider extends ServiceProvider
             SmsSenderInterface::class,
             ImmediateSmsSenderInterface::class,
             AccountManagerInterface::class,
+            DeliveryReportsInterface::class,
             SmartOtpInterface::class,
+            SmsTrackingInterface::class,
             WebhookManagerInterface::class,
         ],
         'fast2sms.whatsapp' => [
@@ -129,6 +134,7 @@ class Fast2smsServiceProvider extends ServiceProvider
 
         if ($this->app->runningInConsole()) {
             $this->commands([
+                Doctor::class,
                 ListEvents::class,
                 MonitorSmsBalance::class,
                 WhatsAppWabaDetails::class,

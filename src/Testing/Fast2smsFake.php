@@ -135,8 +135,8 @@ class Fast2smsFake
 
                 $path = parse_url((string) $request->url(), PHP_URL_PATH) ?? '';
 
-                // Checking a balance, as the balance gate does before every send, or a code is not a message.
-                if (! str_ends_with($path, '/wallet') && ! str_ends_with($path, '/otp/verify')) {
+                // Lookups are not messages. The balance gate makes one before every send.
+                if (preg_match('~/(wallet|otp/verify|dlr/[^/]+|sms_logs|sms_summary)$~D', $path) !== 1) {
                     $fake->recordMessage($payload, $path);
                 }
 
@@ -704,6 +704,8 @@ class Fast2smsFake
             variablesValues: $payload['variables_values'] ?? null,
             flash: (bool) ($payload['flash'] ?? false),
             scheduleTime: isset($payload['schedule_time']) ? (string) $payload['schedule_time'] : null,
+            udf: array_values(array_intersect_key($payload, array_flip(['udf1', 'udf2', 'udf3']))),
+            details: ($payload['sms_details'] ?? null) === '1',
         );
     }
 

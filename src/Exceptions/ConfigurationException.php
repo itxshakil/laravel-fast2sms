@@ -14,6 +14,11 @@ class ConfigurationException extends Fast2smsException
         return new self('Fast2sms API Key is not configured. Please set FAST2SMS_API_KEY in your .env file.');
     }
 
+    public static function invalidRoute(string $route): self
+    {
+        return new self("\"{$route}\" is not an SMS route. Set FAST2SMS_DEFAULT_ROUTE to dlt, dlt_manual or q.");
+    }
+
     public static function missingOtpId(): self
     {
         return new self('No Smart OTP template is configured. Set FAST2SMS_OTP_ID in your .env file to the OTP ID from Smart OTP > OTP Template List.');

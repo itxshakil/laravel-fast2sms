@@ -7,6 +7,7 @@ namespace Shakil\Fast2sms\Tests\Unit\DataTransferObjects;
 use PHPUnit\Framework\TestCase;
 use Shakil\Fast2sms\DataTransferObjects\Fast2smsConfig;
 use Shakil\Fast2sms\Enums\SmsRoute;
+use Shakil\Fast2sms\Exceptions\ConfigurationException;
 
 class Fast2smsConfigTest extends TestCase
 {
@@ -73,5 +74,13 @@ class Fast2smsConfigTest extends TestCase
         $config = Fast2smsConfig::fromArray(['database_logging' => 1]);
 
         $this->assertSame('', $config->whatsappPhoneNumberId);
+    }
+
+    public function test_it_names_the_setting_when_the_default_route_is_invalid(): void
+    {
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionMessage('FAST2SMS_DEFAULT_ROUTE');
+
+        Fast2smsConfig::fromArray(['default_route' => 'sms']);
     }
 }

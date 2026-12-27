@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shakil\Fast2sms\DataTransferObjects;
 
 use Shakil\Fast2sms\Enums\SmsRoute;
+use Shakil\Fast2sms\Exceptions\ConfigurationException;
 
 /**
  * Typed value object wrapping the fast2sms configuration array.
@@ -30,6 +31,8 @@ final readonly class Fast2smsConfig
      * Construct a Fast2smsConfig from a raw configuration array.
      *
      * @param array<string, mixed> $config
+     *
+     * @throws ConfigurationException
      */
     public static function fromArray(array $config): self
     {
@@ -38,7 +41,8 @@ final readonly class Fast2smsConfig
             baseUrl: $config['base_url'] ?? '',
             driver: $config['driver'] ?? 'api',
             timeout: (int) ($config['timeout'] ?? 30),
-            defaultRoute: SmsRoute::from($config['default_route'] ?? SmsRoute::QUICK->value),
+            defaultRoute: SmsRoute::tryFrom($config['default_route'] ?? SmsRoute::QUICK->value)
+                ?? throw ConfigurationException::invalidRoute((string) $config['default_route']),
             defaultSenderId: $config['default_sender_id'] ?? null,
             whatsappPhoneNumberId: (string) ($config['whatsapp']['default_phone_number_id'] ?? ''),
             whatsappWabaId: (string) ($config['whatsapp']['default_waba_id'] ?? ''),

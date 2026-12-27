@@ -15,6 +15,7 @@ use Shakil\Fast2sms\Enums\DltManagerType;
 use Shakil\Fast2sms\Enums\SmsLanguage;
 use Shakil\Fast2sms\Enums\SmsRoute;
 use Shakil\Fast2sms\Enums\WhatsAppType;
+use Shakil\Fast2sms\Responses\DeliveryReportResponse;
 use Shakil\Fast2sms\Testing\Fast2smsFake;
 use Shakil\Fast2sms\Testing\RecordedSmsSend;
 use Shakil\Fast2sms\Testing\RecordedWebhook;
@@ -30,6 +31,8 @@ use Shakil\Fast2sms\Testing\RecordedWhatsAppSend;
  * @method static \Shakil\Fast2sms\Fast2sms             variables(array<int|string, mixed> $values)
  * @method static \Shakil\Fast2sms\Fast2sms             flash(bool $flash = true)
  * @method static \Shakil\Fast2sms\Fast2sms             schedule(string|DateTimeInterface $time)
+ * @method static \Shakil\Fast2sms\Fast2sms             udf(string ...$values)
+ * @method static \Shakil\Fast2sms\Fast2sms             withDetails(bool $details = true)
  * @method static \Shakil\Fast2sms\Fast2sms             language(SmsLanguage $language)
  * @method static ResponseInterface                     send()
  * @method static ResponseInterface                     quick(string|array<int, string> $numbers, string $message, ?SmsLanguage $language = null)
@@ -44,6 +47,9 @@ use Shakil\Fast2sms\Testing\RecordedWhatsAppSend;
  * @method static ResponseInterface                     resendOtp(string $mobile)
  * @method static ResponseInterface                     checkBalance(?float $threshold = null)
  * @method static ResponseInterface                     dltManager(DltManagerType $type)
+ * @method static DeliveryReportResponse                deliveryReport(string $requestId)
+ * @method static DeliveryReportResponse                smsLogs(string|DateTimeInterface $from, string|DateTimeInterface $to, ?int $page = null, ?int $limit = null)
+ * @method static ResponseInterface                     smsSummary(string|DateTimeInterface $from, string|DateTimeInterface $to)
  * @method static WhatsAppInterface                     whatsapp()
  * @method static WhatsAppInterface                     viaWhatsApp(string|array<int, string>|null $to = null)
  * @method static WebhookHandlerInterface               webhook()
