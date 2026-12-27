@@ -76,7 +76,9 @@ try {
 
 ## 3. Idempotency / Dedup Guard
 
-Caches a hash of `(recipients + message + route)` for a configurable TTL. A second identical call within that window throws `DuplicateSendException` instead of hitting the API again. Also applied to WhatsApp sends.
+Caches a hash of the whole request for a configurable TTL.
+Messages that differ in any field, such as a DLT variable or the sender ID, are not duplicates.
+A send that fails can be repeated at once. A second identical call within that window throws `DuplicateSendException` instead of hitting the API again. Also applied to WhatsApp sends.
 
 ### Config
 

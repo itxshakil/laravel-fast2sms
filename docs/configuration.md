@@ -30,7 +30,8 @@ The default DLT sender ID used when none is specified per-send. Must be a 6-char
 
 **Env:** `FAST2SMS_DEFAULT_ROUTE` | **Default:** `dlt`
 
-The default SMS route. Available values: `dlt`, `quick`, `otp`, `dlt_manual`.
+The default SMS route. Available values: `dlt`, `dlt_manual`, `q` (Quick SMS).
+The old `otp` value still works but is deprecated, because Fast2SMS has discontinued that API.
 
 ---
 
@@ -87,7 +88,7 @@ Set to `false` to disable all event dispatching (useful in high-throughput scena
 |-----|-----|---------|-------------|
 | `queue.enabled` | `FAST2SMS_QUEUE_ENABLED` | `false` | Dispatch sends as background jobs |
 | `queue.connection` | `FAST2SMS_QUEUE_CONNECTION` | `null` | Queue connection (e.g. `redis`) |
-| `queue.name` | `FAST2SMS_QUEUE_NAME` | `default` | Queue name |
+| `queue.name` | `FAST2SMS_QUEUE_NAME` | `default` | Queue name. `default` means the connection's own default queue |
 | `queue.tries` | `FAST2SMS_QUEUE_TRIES` | `3` | Max job attempts before failing |
 
 ---
@@ -99,6 +100,30 @@ Set to `false` to disable all event dispatching (useful in high-throughput scena
 | `whatsapp.default_phone_number_id` | `FAST2SMS_WHATSAPP_PHONE_NUMBER_ID` | Your WhatsApp Business phone number ID |
 | `whatsapp.default_waba_id` | `FAST2SMS_WHATSAPP_WABA_ID` | Your WhatsApp Business Account ID |
 | `whatsapp.version` | `FAST2SMS_WHATSAPP_VERSION` | API version (default: `v24.0`) |
+| `whatsapp.language` | `FAST2SMS_WHATSAPP_LANGUAGE` | Language of templates sent with `components()` (default: `en_US`) |
+
+---
+
+### `otp.*`
+
+Settings for [Smart OTP](smart-otp.md).
+
+| Key | Env | Default | Description |
+|-----|-----|---------|-------------|
+| `otp.id` | `FAST2SMS_OTP_ID` | `null` | OTP ID from Smart OTP > OTP Template List |
+| `otp.expiry` | `FAST2SMS_OTP_EXPIRY` | `15` | Minutes until a code expires |
+| `otp.length` | `FAST2SMS_OTP_LENGTH` | `6` | Digits in a generated code |
+| `otp.limits.per_mobile` | `FAST2SMS_OTP_LIMIT_PER_MOBILE` | `5` | OTPs per phone number (0 = no limit) |
+| `otp.limits.per_ip` | `FAST2SMS_OTP_LIMIT_PER_IP` | `30` | OTPs per visitor IP (0 = no limit) |
+| `otp.limits.minutes` | `FAST2SMS_OTP_LIMIT_MINUTES` | `10` | The period both limits cover |
+
+---
+
+### `balance_threshold`
+
+**Env:** `FAST2SMS_BALANCE_ALERT_THRESHOLD` | **Default:** `1000`
+
+The balance in ₹ at which `php artisan fast2sms:balance` warns when it is run without `--threshold`.
 
 ---
 

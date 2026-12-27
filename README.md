@@ -22,7 +22,7 @@
 **Laravel Fast2SMS** is a first-class Laravel package for sending SMS and WhatsApp messages via the [Fast2SMS](https://www.fast2sms.com) API. It provides a fluent, type-safe API, Laravel Notifications support, queue integration, a powerful fake for testing, and a rich exception hierarchy — so you can build reliable messaging features with confidence.
 
 The most complete Fast2SMS integration for Laravel:
-- SMS + OTP + DLT + WhatsApp
+- SMS + Smart OTP + DLT + WhatsApp
 - Queue + Notifications
 - Prevents wasting SMS money in production
 
@@ -37,6 +37,7 @@ The most complete Fast2SMS integration for Laravel:
 - [Configuration](#configuration)
 - [Cost-Saving Features](#cost-saving-features)
 - [Sending SMS](#sending-sms)
+- [Smart OTP](#smart-otp)
 - [Sending WhatsApp Messages](#sending-whatsapp-messages)
 - [Laravel Notifications](#laravel-notifications)
 - [Queuing](#queuing)
@@ -55,12 +56,15 @@ The most complete Fast2SMS integration for Laravel:
 
 ## Features
 
-- 📱 **SMS** — Quick, OTP, and DLT routes with flash and bulk support
+- 📱 **SMS** - Quick, DLT and DLT Manual routes, bulk sends and scheduling
+- 🔐 **Smart OTP** - Send, verify and resend codes, with limits per number and per visitor and a validation rule
+- 📊 **Delivery and cost** - Read reports on demand and tag messages with your own IDs
+- 🩺 **`fast2sms:doctor`** - One command that checks your setup and says what to fix
 - 💬 **WhatsApp** — Text, image, document, location, and interactive messages
 - 🔔 **Laravel Notifications** — `SmsChannel` and `WhatsAppChannel` out of the box
 - 📬 **Delivery-status webhooks** — Opt-in receiver that turns Fast2SMS delivery reports into `MessageDelivered` / `MessageFailed` events and reconciles your logs
 - ⚡ **Queue support** — Dispatch sends as background jobs with per-send overrides
-- 🧪 **Fake & assert** — `Fast2sms::fake()` with 21 rich assertion helpers for SMS, WhatsApp and delivery webhooks
+- 🧪 **Fake & assert** — `Fast2sms::fake()` with rich assertion helpers for SMS, WhatsApp and delivery webhooks
 - 🚨 **Typed exceptions** — `AuthenticationException`, `RateLimitException`, `ApiException`, and more
 - 💰 **Cost-saving features** — Recipient deduplication (on by default), dedup guard, throttle, balance gate, batch splitting, invalid-recipient stripping
 - 🔍 **PHPStan level 6** — Fully typed, zero suppressions
@@ -99,6 +103,12 @@ Add your API key to `.env`:
 FAST2SMS_API_KEY=your_api_key_here
 ```
 
+Check that everything is ready to send:
+
+```bash
+php artisan fast2sms:doctor
+```
+
 > **Full installation guide:** [docs/installation.md](docs/installation.md)
 
 ---
@@ -111,7 +121,7 @@ use Shakil\Fast2sms\Facades\Fast2sms;
 // Send a quick SMS
 $response = Fast2sms::quick(
     numbers: '9876543210',
-    message: 'Your OTP is 123456',
+    message: 'Your order has shipped',
 );
 
 if ($response->isSuccess()) {
@@ -149,10 +159,13 @@ After publishing, edit `config/fast2sms.php`. All keys can be set via environmen
 | `whatsapp.default_phone_number_id` | `FAST2SMS_WHATSAPP_PHONE_NUMBER_ID` | — | Default WhatsApp phone number ID |
 | `whatsapp.default_waba_id` | `FAST2SMS_WHATSAPP_WABA_ID` | — | Default WhatsApp Business Account ID |
 | `whatsapp.version` | `FAST2SMS_WHATSAPP_VERSION` | `v24.0` | WhatsApp API version |
+| `whatsapp.language` | `FAST2SMS_WHATSAPP_LANGUAGE` | `en_US` | Language of templates sent with `components()` |
+| `otp.id` | `FAST2SMS_OTP_ID` | `null` | Smart OTP template, see [docs/smart-otp.md](./docs/smart-otp.md) for the other `otp.*` keys |
+| `balance_threshold` | `FAST2SMS_BALANCE_ALERT_THRESHOLD` | `1000` | Balance in ₹ at which `fast2sms:balance` warns |
 | `events.enabled` | `FAST2SMS_EVENTS_ENABLED` | `true` | Enable/disable event dispatching |
 | `queue.enabled` | `FAST2SMS_QUEUE_ENABLED` | `false` | Send via queue |
 | `queue.connection` | `FAST2SMS_QUEUE_CONNECTION` | `null` | Queue connection name |
-| `queue.name` | `FAST2SMS_QUEUE_NAME` | `default` | Queue name |
+| `queue.name` | `FAST2SMS_QUEUE_NAME` | `default` | Queue name (`default` = the connection's own default queue) |
 | `queue.tries` | `FAST2SMS_QUEUE_TRIES` | `3` | Max job attempts |
 | `webhook.enabled` | `FAST2SMS_WEBHOOK_ENABLED` | `false` | Enable the delivery-status webhook receiver |
 | `webhook.auto_route` | `FAST2SMS_WEBHOOK_AUTO_ROUTE` | `true` | Register the package route (`POST {path}/{secret}`) |
@@ -189,7 +202,8 @@ FAST2SMS_STRIP_INVALID=true
 
 ### Idempotency / Dedup Guard
 
-Prevents the same message being sent twice within a configurable window (applies to both SMS and WhatsApp):
+Prevents the same message being sent twice within a configurable window (applies to both SMS and WhatsApp).
+Messages that differ in any field, such as a DLT variable, are not duplicates:
 
 ```env
 FAST2SMS_DEDUP_ENABLED=true
@@ -227,6 +241,9 @@ Splits large recipient lists into chunks and issues one API call per chunk:
 FAST2SMS_BATCH_SIZE=100   # 0 = disabled
 ```
 
+If a batch fails, a queued job retries only the batches that did not go out.
+Outside the queue, repeating the call does the same while the dedup guard is on.
+
 ### SMS Credit Estimation
 
 Use `SmsMessage` helpers to estimate cost before sending:
@@ -258,32 +275,39 @@ use Shakil\Fast2sms\Facades\Fast2sms;
 Fast2sms::quick(numbers: '9876543210', message: 'Hello from Fast2SMS!');
 ```
 
-### OTP SMS
-
-```php
-Fast2sms::otp(
-    numbers: '9876543210',
-    otpValue: '123456',
-);
-```
-
 ### DLT SMS
+
+`templateId` is the **Message ID** shown in the Fast2SMS DLT Manager, not the 19-digit DLT template ID.
+`variablesValues` holds one value for each `{#var#}` in the template, in order.
 
 ```php
 Fast2sms::dlt(
     numbers: ['9876543210', '9123456789'],
-    templateId: 'your_template_id',
-    variablesValues: 'Your order #1234 has been shipped.',
+    templateId: '111111',
+    variablesValues: ['Rahul', '1234'],
     senderId: 'MYSHOP',
 );
 ```
 
-### Flash SMS
+With the DLT Manual route you pass the full approved text instead:
+
+```php
+use Shakil\Fast2sms\Enums\SmsRoute;
+
+Fast2sms::to('9876543210')
+    ->route(SmsRoute::DLT_MANUAL)
+    ->senderId('MYSHOP')
+    ->message('Dear Rahul, your order 1234 has shipped.')
+    ->send();
+```
+
+### Scheduled SMS
 
 ```php
 Fast2sms::to('9876543210')
-    ->message('Flash message!')
-    ->flash()
+    ->route(SmsRoute::QUICK)
+    ->message('Your sale starts now!')
+    ->schedule(now()->addDay())
     ->send();
 ```
 
@@ -296,7 +320,68 @@ Fast2sms::quick(
 );
 ```
 
+### Track a Message
+
+Attach up to three of your own IDs, then read the delivery status and cost without a webhook:
+
+```php
+$response = Fast2sms::to('9876543210')
+    ->route(SmsRoute::QUICK)
+    ->message('Your order has shipped')
+    ->udf('order-1042')
+    ->send();
+
+$report = Fast2sms::deliveryReport($response->requestId);
+
+foreach ($report->statuses() as $status) {
+    echo "{$status->mobile}: {$status->status->value}";
+}
+
+echo 'Cost: ₹' . $report->totalDebited();
+```
+
 > **Full SMS guide:** [docs/sms-guide.md](docs/sms-guide.md)
+
+---
+
+## Smart OTP
+
+Fast2SMS creates, sends and checks the code, so you do not store it.
+Create an OTP template under **Smart OTP > OTP Template List** in the Fast2SMS panel and add its ID to `.env`:
+
+```env
+FAST2SMS_OTP_ID=your_otp_id
+```
+
+```php
+Fast2sms::sendOtp('9876543210');
+
+if (Fast2sms::verifyOtp('9876543210', '123456')->isSuccess()) {
+    // The number is confirmed.
+}
+
+Fast2sms::resendOtp('9876543210');
+```
+
+A wrong or expired code gives an unsuccessful response, not an exception.
+Each number can request 5 codes, and each visitor IP 30, in 10 minutes.
+Above that, `ThrottleExceededException` is thrown before anything is sent.
+
+In a form, check the code with the `Fast2smsOtp` rule.
+A code works once, so validate the other fields first:
+
+```php
+use Shakil\Fast2sms\Rules\Fast2smsOtp;
+use Shakil\Fast2sms\Rules\Fast2smsPhone;
+
+$request->validate(['phone' => ['required', Fast2smsPhone::single()]]);
+$request->validate(['code' => ['required', new Fast2smsOtp('phone')]]);
+```
+
+> **`Fast2sms::otp()` is deprecated.** Fast2SMS has [discontinued the API behind it](https://www.fast2sms.com/help/otp-sms-kyc/).
+> Use `sendOtp()`, or `dlt()` with your own approved OTP template.
+
+> **Full Smart OTP guide:** [docs/smart-otp.md](docs/smart-otp.md)
 
 ---
 
@@ -432,11 +517,17 @@ FAST2SMS_QUEUE_NAME=sms
 FAST2SMS_QUEUE_TRIES=3
 ```
 
-Then send as usual — the package dispatches a background job automatically:
+Then send as usual.
+The package dispatches a background job, and the response tells you so:
 
 ```php
-Fast2sms::quick(numbers: '9876543210', message: 'Queued message');
+$response = Fast2sms::quick(numbers: '9876543210', message: 'Queued message');
+
+$response->isQueued(); // true: there is no request ID yet, listen for SmsSent to get it
 ```
+
+To queue one message without turning queuing on for all of them, use `quickQueue()`, `dltQueue()` or `->queue()`.
+To send one message right away while queuing is on, use `->sendNow()`.
 
 Override queue settings per-send:
 
@@ -541,18 +632,26 @@ $this->post('/send-otp', ['phone' => '9876543210']);
 // Assert
 Fast2sms::assertSmsSent();
 Fast2sms::assertSmsSentTo('9876543210');
-Fast2sms::assertSmsSentWithMessage('Your OTP');
+Fast2sms::assertSmsSentWithMessage('Your OTP'); // part of the text is enough
 Fast2sms::assertSmsSentCount(1);
-Fast2sms::assertSmsNotSent();
 Fast2sms::assertSmsSentWithRoute(SmsRoute::QUICK);
+Fast2sms::assertOtpSentTo('9876543210'); // sendOtp() and resendOtp()
 
 // Closure-based assertion
 Fast2sms::assertSmsSent(function (SmsParameters $params): bool {
     return str_contains($params->message, 'OTP');
 });
 
-// Assert nothing was sent
+// Or, when nothing should go out
 Fast2sms::assertNothingSent();
+```
+
+The fake accepts any OTP. To test a wrong one, name the code that is valid:
+
+```php
+Fast2sms::fake()->acceptOtp('123456');
+
+Fast2sms::verifyOtp('9876543210', '999999')->isSuccess(); // false
 ```
 
 ### WhatsApp Assertions
@@ -564,7 +663,6 @@ Fast2sms::assertWhatsAppSent();
 Fast2sms::assertWhatsAppSentTo('919876543210');
 Fast2sms::assertWhatsAppSentCount(1);
 Fast2sms::assertWhatsAppSentWithType(WhatsAppType::TEXT);
-Fast2sms::assertWhatsAppNotSent();
 
 // Closure-based assertion
 use Shakil\Fast2sms\DataTransferObjects\WhatsAppParameters;
@@ -588,10 +686,10 @@ Fast2sms::assertSentCount(3);
 Fast2sms::assertSentTimes(3);
 
 // Generic low-level assertion with optional closure (closure receives raw array payload)
-Fast2sms::assertSent(fn (array $message) => $message['numbers'] === ['9876543210']);
+Fast2sms::assertSent(fn (array $message) => $message['numbers'] === '9876543210');
 
 // Assert no message matching criteria was sent
-Fast2sms::assertNotSent(fn (array $message) => $message['numbers'] === ['9876543210']);
+Fast2sms::assertNotSent(fn (array $message) => $message['numbers'] === '9000000000');
 ```
 
 ### Webhook Assertions
@@ -613,11 +711,10 @@ $this->postJson('/fast2sms/webhook/' . config('fast2sms.webhook.secret'), [
 Fast2sms::assertWebhookHandled();
 Fast2sms::assertWebhookHandledCount(1);
 Fast2sms::assertMessageDelivered('req_123');
-Fast2sms::assertMessageFailed('req_456');   // fails: nothing failed
 Fast2sms::assertWebhookNotHandled(fn (DeliveryStatusResponse $r) => $r->mobile === '9000000000');
 
 // Closure-based assertion
-Fast2sms::assertWebhookHandled(fn (DeliveryStatusResponse $r) => $r->amountDebited !== null);
+Fast2sms::assertWebhookHandled(fn (DeliveryStatusResponse $r) => $r->mobile === '9876543210');
 
 // Inspect what was recorded
 foreach (Fast2sms::handledWebhooks() as $webhook) {
@@ -648,12 +745,17 @@ protected function tearDown(): void
 
 | Command | Description |
 |---------|-------------|
+| `fast2sms:doctor` | Check your setup and explain what to fix. Never sends a message |
 | `fast2sms:balance` | Check wallet balance and alert if below threshold |
 | `fast2sms:waba` | Show WhatsApp Business Account details |
 | `fast2sms:events` | List all package events |
 | `fast2sms:ide-helper` | Generate IDE helper stub for better autocomplete *(non-production only)* |
 
 ```bash
+# Check the setup, or only the local settings
+php artisan fast2sms:doctor
+php artisan fast2sms:doctor --offline
+
 # Check balance with custom threshold
 php artisan fast2sms:balance --threshold=500
 
@@ -685,6 +787,16 @@ $request->validate([
 ```
 
 The rule validates 10-digit Indian mobile numbers starting with 6–9.
+
+> **Public forms:** by default this rule also accepts a comma-separated list, such as `9876543210,9876543211`.
+> Every number in it is texted and billed, so one visitor could spend your wallet balance.
+> Use `single()` for any field a visitor can fill in:
+
+```php
+$request->validate([
+    'phone' => ['required', Fast2smsPhone::single()],
+]);
+```
 
 ---
 

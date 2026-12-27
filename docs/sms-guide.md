@@ -9,9 +9,11 @@ This guide covers all SMS sending options available in Laravel Fast2SMS.
 | Route | Enum | Use Case |
 |-------|------|----------|
 | Quick | `SmsRoute::QUICK` | Promotional / general messages |
-| OTP | `SmsRoute::OTP` | One-time passwords |
 | DLT | `SmsRoute::DLT` | Transactional messages (DLT registered) |
-| DLT Manual | `SmsRoute::DLT_MANUAL` | DLT with manual template variables |
+| DLT Manual | `SmsRoute::DLT_MANUAL` | DLT, passing the full approved text |
+
+`SmsRoute::OTP` is deprecated: Fast2SMS has [discontinued that API](https://www.fast2sms.com/help/otp-sms-kyc/).
+Use [Smart OTP](smart-otp.md) or a DLT template instead.
 
 ---
 
@@ -30,19 +32,6 @@ $response = Fast2sms::quick(
 
 ---
 
-## OTP SMS
-
-Send a one-time password using a pre-approved OTP template:
-
-```php
-$response = Fast2sms::otp(
-    numbers: '9876543210',
-    otpValue: '123456',
-);
-```
-
----
-
 ## DLT SMS
 
 Send a DLT-registered transactional message:
@@ -50,35 +39,52 @@ Send a DLT-registered transactional message:
 ```php
 $response = Fast2sms::dlt(
     numbers: ['9876543210', '9123456789'],
-    templateId: 'your_dlt_template_id',
-    variablesValues: 'Your order #1234 has been shipped.',
+    templateId: '111111',
+    variablesValues: ['Rahul', '1234'],
     senderId: 'MYSHOP',
 );
 ```
 
-### DLT with Variables
+`templateId` is the **Message ID** shown in the Fast2SMS DLT Manager, not the 19-digit DLT template ID.
+`variablesValues` holds one value for each `{#var#}` in the template, in order.
+
+### DLT Manual
+
+Pass the full approved text, with the variables already filled in:
 
 ```php
-$response = Fast2sms::dlt(
-    numbers: '9876543210',
-    templateId: 'your_template_id',
-    variablesValues: ['John', '654321'],
-    senderId: 'MYAPP',
-);
+use Shakil\Fast2sms\Enums\SmsRoute;
+
+$response = Fast2sms::to('9876543210')
+    ->route(SmsRoute::DLT_MANUAL)
+    ->senderId('MYSHOP')
+    ->message('Dear Rahul, your order 1234 has shipped.')
+    ->send();
 ```
+
+Every character must match the approved template.
+If the template is not in DLT Manager, also pass `->templateId()` and `->entityId()`.
+
+---
+
+## Scheduled SMS
+
+```php
+$response = Fast2sms::to('9876543210')
+    ->route(SmsRoute::QUICK)
+    ->message('Your sale starts now!')
+    ->schedule(now()->addDay())
+    ->send();
+```
+
+`schedule()` accepts a date object, a Unix timestamp, an ISO 8601 date or `DD-MM-YYYY-HH-MM`.
+A date object or timestamp is safest, because it does not depend on a timezone.
 
 ---
 
 ## Flash SMS
 
-Flash SMS appears directly on the recipient's screen without being stored:
-
-```php
-$response = Fast2sms::to('9876543210')
-    ->message('This is a flash message!')
-    ->flash()
-    ->send();
-```
+Fast2SMS [no longer offers flash SMS](https://www.fast2sms.com/help/send-sms-dev-api/) and ignores the setting, so `->flash()` sends a normal message.
 
 ---
 
@@ -93,7 +99,8 @@ $response = Fast2sms::quick(
 );
 ```
 
-> **Note:** Fast2SMS supports up to 1000 numbers per API call.
+> **Note:** Routes other than DLT can reject more than 100 numbers per request ([error 996](https://docs.fast2sms.com/reference/error-code-list)).
+> Set `FAST2SMS_BATCH_SIZE=100` to split larger lists automatically.
 
 ---
 
@@ -119,6 +126,41 @@ if ($response->isSuccess()) {
 | `requestId` | `string\|null` | Unique request ID from Fast2SMS |
 | `message` | `string` | API response message |
 | `data` | `array` | Raw response data |
+
+---
+
+## Delivery and Cost
+
+Read the report of one send, or everything in a period:
+
+```php
+$report = Fast2sms::deliveryReport($response->requestId);
+
+foreach ($report->statuses() as $status) {
+    echo "{$status->mobile}: {$status->status->value} (₹{$status->amountDebited})";
+}
+
+echo 'Total: ₹' . $report->totalDebited();
+
+Fast2sms::smsLogs(from: now()->subDays(2), to: now(), page: 1); // the last 3 days
+Fast2sms::smsSummary(from: '2026-12-01', to: '2026-12-30');     // totals per status
+```
+
+### Your Own IDs
+
+Attach up to three values, which Fast2SMS returns in the [delivery webhook](webhooks.md):
+
+```php
+Fast2sms::to('9876543210')
+    ->route(SmsRoute::QUICK)
+    ->message('Your order has shipped')
+    ->udf('order-1042', 'shop-7')
+    ->withDetails()
+    ->send();
+```
+
+`withDetails()` asks Fast2SMS to include details such as the cost in its reply.
+Fast2SMS does not document where they appear, so read them with `$response->getRawData()`.
 
 ---
 

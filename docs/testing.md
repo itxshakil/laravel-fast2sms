@@ -14,7 +14,7 @@ use Shakil\Fast2sms\Facades\Fast2sms;
 Fast2sms::fake();
 ```
 
-All subsequent calls to `quick()`, `otp()`, `dlt()`, and WhatsApp send methods will be intercepted — no real HTTP requests are made.
+All subsequent calls to `quick()`, `dlt()`, `sendOtp()` and WhatsApp send methods will be intercepted — no real HTTP requests are made.
 
 ---
 
@@ -75,7 +75,7 @@ Fast2sms::assertWhatsAppNotSent();
 Fast2sms::assertWhatsAppSentCount(1);
 
 // Assert sent to a specific number
-Fast2sms::assertWhatsAppSentTo('9876543210');
+Fast2sms::assertWhatsAppSentTo('919876543210');
 
 // Assert sent with a specific type
 Fast2sms::assertWhatsAppSentWithType(WhatsAppType::TEXT);
@@ -111,13 +111,13 @@ Fast2sms::assertSentCount(3);
 Fast2sms::assertSentTimes(3);
 
 // Assert a message matching a closure was sent (generic, cross-channel; closure receives raw array payload)
-Fast2sms::assertSent(fn (array $message) => $message['numbers'] === ['9876543210']);
+Fast2sms::assertSent(fn (array $message) => $message['numbers'] === '9876543210');
 
 // Assert no message matching criteria was sent (generic, cross-channel)
 Fast2sms::assertNotSent();
 
 // Assert no message matching a closure was sent (closure receives raw array payload)
-Fast2sms::assertNotSent(fn (array $message) => $message['numbers'] === ['9876543210']);
+Fast2sms::assertNotSent(fn (array $message) => $message['numbers'] === '9000000000');
 ```
 
 ---

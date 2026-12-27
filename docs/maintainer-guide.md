@@ -61,7 +61,7 @@ This guide is for the package maintainer (or anyone picking this up after a brea
 ### Request Flow
 
 ```
-Facade (Fast2sms::quick(), Fast2sms::otp(), Fast2sms::dlt())
+Facade (Fast2sms::quick(), Fast2sms::dlt(), Fast2sms::sendOtp())
   → ServiceProvider (resolves BaseFast2smsService)
     → BaseFast2smsService (composes traits)
       → ManagesSms::executeSend()

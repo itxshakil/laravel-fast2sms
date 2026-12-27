@@ -24,6 +24,8 @@ php artisan migrate
 | `response`      | json      | The raw response received from the API           |
 | `is_success`    | boolean   | Whether the API call was successful              |
 | `error_message` | string    | Error message if the call failed (nullable)      |
+| `status`        | string    | `delivered` or `failed`, from a [webhook](webhooks.md) (nullable) |
+| `failure_reason`, `amount_debited`, `delivery_timestamp`, `post_attempt` | | Details from the webhook (nullable) |
 | `created_at`    | timestamp | When the log entry was created                   |
 | `updated_at`    | timestamp | When the log entry was last updated              |
 
@@ -52,5 +54,13 @@ Fast2smsLog::where('is_success', false)->get();
 // Logs for a specific request ID
 Fast2smsLog::where('request_id', 'abc123')->first();
 ```
+
+A send to several numbers has one row, plus one row per number once their delivery reports arrive:
+
+```php
+Fast2smsLog::where('request_id', 'abc123')->whereNotNull('status')->get();
+```
+
+> **Personal data:** `payload` holds phone numbers and the full message text. Delete old rows regularly.
 
 > **Note:** Database logging is disabled by default to keep the package lightweight. Enable it only when you need an audit trail of API calls.
