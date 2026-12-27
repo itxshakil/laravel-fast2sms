@@ -142,7 +142,7 @@ class Doctor extends Command
             } elseif ((float) $balance <= 0) {
                 $this->add('Wallet', self::FAIL, 'Empty. Recharge before sending.');
             } elseif (config('fast2sms.balance_gate.enabled') && (float) $balance <= (float) config('fast2sms.balance_gate.threshold')) {
-                $this->add('Wallet', self::WARN, "₹{$balance} is at or below the balance gate threshold, so sends are stopped.");
+                $this->add('Wallet', self::WARN, "₹{$balance} is at or below the balance gate threshold" . (config('fast2sms.balance_gate.abort', true) ? ', so sends are stopped.' : '.'));
             } else {
                 $this->add('Wallet', self::OK, "₹{$balance}");
             }

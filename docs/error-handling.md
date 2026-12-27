@@ -134,7 +134,7 @@ Enable via `FAST2SMS_BALANCE_GATE=true` and `FAST2SMS_BALANCE_THRESHOLD=10` in `
 
 ### `ThrottleExceededException`
 
-Thrown when the number of send calls exceeds `throttle.max_per_minute` within the sliding window.
+Thrown when the number of send calls exceeds `throttle.max_per_minute` in one minute.
 
 ```php
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;

@@ -86,7 +86,7 @@ class SmsMessage implements Stringable
     protected bool $flash = false;
 
     /**
-     * The scheduled send time (ISO 8601 or Unix timestamp string).
+     * The scheduled send time (DD-MM-YYYY-HH-MM, a Unix timestamp or an ISO 8601 date).
      */
     protected ?string $scheduleTime = null;
 
@@ -403,7 +403,7 @@ class SmsMessage implements Stringable
     }
 
     /**
-     * Send the message immediately.
+     * Send the message, in the background when queued sending is enabled.
      *
      * @throws Fast2smsException
      */

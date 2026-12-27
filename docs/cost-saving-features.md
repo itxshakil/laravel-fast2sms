@@ -114,7 +114,7 @@ try {
 
 ## 4. Send-Rate Throttle
 
-Sliding-window per-minute counter backed by the Laravel cache. Throws `ThrottleExceededException` when the configured limit is reached. Also applied to WhatsApp sends.
+Per-minute counter backed by the Laravel cache. Throws `ThrottleExceededException` when the configured limit is reached. Also applied to WhatsApp sends.
 
 ### Config
 

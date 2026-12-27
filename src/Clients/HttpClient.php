@@ -51,7 +51,6 @@ class HttpClient implements ClientInterface, SupportsDuplicateKeyInterface
         return $this->executeRequest(
             $path,
             fn () => $this->http()->post($path, $payload),
-            $payload,
         );
     }
 
@@ -63,7 +62,6 @@ class HttpClient implements ClientInterface, SupportsDuplicateKeyInterface
         return $this->executeRequest(
             $path,
             fn () => $this->http()->get($path, $payload),
-            $payload,
         );
     }
 
@@ -75,7 +73,6 @@ class HttpClient implements ClientInterface, SupportsDuplicateKeyInterface
         return $this->executeRequest(
             $path,
             fn () => $this->http()->delete($path, $payload),
-            $payload,
         );
     }
 
@@ -105,7 +102,6 @@ class HttpClient implements ClientInterface, SupportsDuplicateKeyInterface
             fn () => $this->http()
                 ->attach('file', $contents, basename($filePath))
                 ->post($path, $payload),
-            $payload,
         );
     }
 
@@ -142,13 +138,12 @@ class HttpClient implements ClientInterface, SupportsDuplicateKeyInterface
      * Only the HTTP call is retried. The reply is parsed afterwards, because a
      * request that Fast2SMS accepted must not be posted again.
      *
-     * @param Closure():Response   $call
-     * @param array<string, mixed> $payload
+     * @param Closure():Response $call
      *
      * @throws ApiException
      * @throws NetworkException
      */
-    private function executeRequest(string $path, Closure $call, array $payload): ResponseInterface
+    private function executeRequest(string $path, Closure $call): ResponseInterface
     {
         // Each check uses up one of the few attempts a code allows.
         $response = $this->sendWithRetry($call, $path === '/otp/verify' ? 1 : 3);
@@ -159,7 +154,7 @@ class HttpClient implements ClientInterface, SupportsDuplicateKeyInterface
                 throw new InvalidArgumentException('The body is not a JSON object.');
             }
 
-            return ResponseFactory::make($payload, $data, ResponseType::fromPath($path));
+            return ResponseFactory::make([], $data, ResponseType::fromPath($path));
         } catch (InvalidArgumentException $e) {
             throw new UnreadableResponseException(
                 "Fast2sms returned a reply that could not be read, so the request may have been accepted: {$e->getMessage()}",

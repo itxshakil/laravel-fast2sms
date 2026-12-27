@@ -169,7 +169,7 @@ abstract class BaseFast2smsService
     }
 
     /**
-     * Hook method executed after every API call.
+     * Reset the builder once a message has been sent or queued.
      */
     protected function afterApiCall(): void {}
 }

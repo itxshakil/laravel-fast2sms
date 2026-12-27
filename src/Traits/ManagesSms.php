@@ -444,7 +444,7 @@ trait ManagesSms
 
         // Lets a retry skip the batches that already went out: a job retry shares
         // its send ID, and a repeated call shares its content when dedup is on.
-        $dedupKey = hash('sha256', (string) json_encode($this->buildPayloadForRoute()));
+        $dedupKey = (string) json_encode($this->buildPayloadForRoute());
         $attemptId = $this->sendId ?? ($this->dedupTtl() > 0 ? $dedupKey : null);
 
         $payloads = $this->payloadsForBatches();
@@ -532,10 +532,9 @@ trait ManagesSms
      */
     protected function resetParameters(): void
     {
+        $this->initializeSmsDefaults();
         $this->numbers = [];
         $this->message = null;
-        $this->senderId = $this->config->defaultSenderId;
-        $this->route = $this->config->defaultRoute;
         $this->entityId = null;
         $this->templateId = null;
         $this->variablesValues = null;
@@ -543,7 +542,6 @@ trait ManagesSms
         $this->scheduleTime = null;
         $this->udf = [];
         $this->details = false;
-        $this->language = SmsLanguage::ENGLISH;
 
         $this->resetQueueConfig();
     }

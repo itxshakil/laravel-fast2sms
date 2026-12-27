@@ -85,7 +85,7 @@ trait ManagesWhatsAppAccount
     }
 
     /**
-     * Read account data. Only a failure is reported as an event, since nothing was sent.
+     * Make an account request. Only a failure is reported as an event, since no message was sent.
      *
      * @param array<string, mixed>        $payload What the failure event reports.
      * @param Closure():ResponseInterface $request

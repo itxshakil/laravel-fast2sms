@@ -12,7 +12,7 @@ class ResponseFactory
     /**
      * Build a typed response. The service that sent the request fires the events.
      *
-     * @param array<string, mixed> $payload
+     * @param array<string, mixed> $payload Unused; kept for backward compatibility.
      * @param array<string, mixed> $data
      */
     public static function make(

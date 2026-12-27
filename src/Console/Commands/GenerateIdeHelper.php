@@ -66,13 +66,10 @@ namespace Shakil\Fast2sms\Facades {
     use Shakil\Fast2sms\Contracts\ResponseInterface;
     use Shakil\Fast2sms\Contracts\WebhookHandlerInterface;
     use Shakil\Fast2sms\Contracts\WhatsAppInterface;
-    use Shakil\Fast2sms\DataTransferObjects\SmsParameters;
-    use Shakil\Fast2sms\DataTransferObjects\WhatsAppParameters;
     use Shakil\Fast2sms\Enums\DltManagerType;
     use Shakil\Fast2sms\Enums\SmsLanguage;
     use Shakil\Fast2sms\Enums\SmsRoute;
     use Shakil\Fast2sms\Enums\WhatsAppType;
-    use Shakil\Fast2sms\Exceptions\Fast2smsException;
     use Shakil\Fast2sms\Responses\DeliveryReportResponse;
     use Shakil\Fast2sms\Responses\Fast2smsResponse;
     use Shakil\Fast2sms\Responses\WalletBalanceResponse;

@@ -120,7 +120,8 @@ return [
     |--------------------------------------------------------------------------
     |
     | Control whether the package dispatches Laravel events (SmsSent, SmsFailed,
-    | WhatsAppSent, WhatsAppFailed, LowBalanceDetected).
+    | WhatsAppSent, WhatsAppFailed, LowBalanceDetected, MessageDelivered,
+    | MessageFailed).
     |
     | Set FAST2SMS_EVENTS_ENABLED=false to disable all event dispatching,
     | for example, in high-throughput environments where listeners are not needed.
@@ -135,8 +136,8 @@ return [
     | Cost-Saving Features
     |--------------------------------------------------------------------------
     |
-    | These opt-in features reduce wasted API credits. All are disabled by
-    | default and can be enabled via environment variables.
+    | These features reduce wasted API credits. All except recipient
+    | deduplication are off by default. Set them with environment variables.
     |
     */
 
@@ -179,7 +180,7 @@ return [
      * Balance Gate
      *
      * When enabled, the wallet balance is checked before every send. If the balance
-     * is below `threshold`, a LowBalanceDetected event is fired. When `abort` is
+     * is at or below `threshold`, a LowBalanceDetected event is fired. When `abort` is
      * true, InsufficientBalanceException is also thrown to prevent the API call.
      */
     'balance_gate' => [
@@ -191,8 +192,8 @@ return [
     /*
      * Send-Rate Throttle
      *
-     * When enabled, a per-minute sliding-window counter is maintained in the cache.
-     * If the counter reaches `max_per_minute`, ThrottleExceededException is thrown.
+     * When enabled, a per-minute counter is maintained in the cache.
+     * Above `max_per_minute`, ThrottleExceededException is thrown.
      */
     'throttle' => [
         'enabled' => env('FAST2SMS_THROTTLE_ENABLED', false),

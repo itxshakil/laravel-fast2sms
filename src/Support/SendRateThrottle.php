@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Cache;
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
 
 /**
- * Sliding-window per-minute send-rate throttle backed by Laravel's RateLimiter.
+ * Fixed-window per-minute send-rate throttle backed by Laravel's RateLimiter.
  */
 class SendRateThrottle
 {

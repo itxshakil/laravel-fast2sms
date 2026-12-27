@@ -265,9 +265,7 @@ class WhatsApp extends BaseFast2smsService implements ImmediateWhatsAppSenderInt
     }
 
     /**
-     * Hook method executed after every API call.
-     *
-     * Reset the fluent state for the next request.
+     * Reset the builder once a message has been sent or queued, or the block list changed.
      */
     #[Override]
     protected function afterApiCall(): void

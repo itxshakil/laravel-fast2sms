@@ -117,9 +117,7 @@ class Fast2sms extends BaseFast2smsService implements DeliveryReportsInterface, 
     }
 
     /**
-     * Hook method called after every API call.
-     *
-     * Used to reset SMS parameters for the next request.
+     * Reset the builder once a message has been sent or queued.
      */
     #[Override]
     protected function afterApiCall(): void

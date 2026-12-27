@@ -214,7 +214,7 @@ Throws `DuplicateSendException` on a repeated identical call within the TTL.
 
 ### Send-Rate Throttle
 
-Limits the number of sends per minute using a sliding-window cache counter (applies to both SMS and WhatsApp):
+Limits the number of sends per minute with a cache counter (applies to both SMS and WhatsApp):
 
 ```env
 FAST2SMS_THROTTLE_ENABLED=true

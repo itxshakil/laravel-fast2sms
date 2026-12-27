@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Shakil\Fast2sms\Exceptions;
 
 /**
- * Thrown when the per-minute send rate limit is exceeded.
+ * Thrown when the send rate limit or an OTP limit is exceeded.
  */
 class ThrottleExceededException extends Fast2smsException
 {

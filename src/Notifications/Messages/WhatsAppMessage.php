@@ -405,7 +405,7 @@ class WhatsAppMessage implements Stringable
     }
 
     /**
-     * Send the message immediately.
+     * Send the message, in the background when queued sending is enabled.
      *
      * @throws Fast2smsException
      */
