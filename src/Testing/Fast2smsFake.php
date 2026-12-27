@@ -108,6 +108,9 @@ class Fast2smsFake
                 if (isset($payload['to']) && ! isset($payload['numbers'])) {
                     $payload['numbers'] = $payload['to'];
                 }
+                if (($payload['route'] ?? null) === SmsRoute::DLT->value && ! isset($payload['template_id'])) {
+                    $payload['template_id'] = $payload['message'] ?? null;
+                }
                 if (isset($payload['phone_number_id']) && ! isset($payload['sender_id'])) {
                     $payload['sender_id'] = $payload['phone_number_id'];
                 }

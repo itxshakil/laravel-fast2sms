@@ -43,11 +43,10 @@ class DltPayloadBuilderTest extends TestCase
 
         $this->assertSame('SENDER', $payload['sender_id']);
         $this->assertSame('TPL001', $payload['message']);
-        $this->assertSame('TPL001', $payload['template_id']);
         $this->assertSame('John|OTP123', $payload['variables_values']);
     }
 
-    public function test_it_includes_entity_id_when_provided(): void
+    public function test_it_leaves_out_ids_the_dlt_route_does_not_accept(): void
     {
         $sms = new class
         {
@@ -79,7 +78,8 @@ class DltPayloadBuilderTest extends TestCase
 
         $payload = (new DltPayloadBuilder())->build($sms);
 
-        $this->assertSame('ENT123', $payload['entity_id']);
+        $this->assertArrayNotHasKey('entity_id', $payload);
+        $this->assertArrayNotHasKey('template_id', $payload);
     }
 
     public function test_it_returns_all_expected_keys(): void
@@ -116,9 +116,7 @@ class DltPayloadBuilderTest extends TestCase
 
         $this->assertArrayHasKey('sender_id', $payload);
         $this->assertArrayHasKey('message', $payload);
-        $this->assertArrayHasKey('entity_id', $payload);
-        $this->assertArrayHasKey('template_id', $payload);
         $this->assertArrayHasKey('variables_values', $payload);
-        $this->assertCount(5, $payload);
+        $this->assertCount(3, $payload);
     }
 }

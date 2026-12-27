@@ -6,6 +6,11 @@ namespace Shakil\Fast2sms\PayloadBuilders;
 
 use Shakil\Fast2sms\Contracts\PayloadBuilderInterface;
 
+/**
+ * Builds a "dlt" request: "message" holds the Message ID from DLT Manager.
+ *
+ * @see https://docs.fast2sms.com/reference/dlt-sms
+ */
 class DltPayloadBuilder implements PayloadBuilderInterface
 {
     /**
@@ -17,9 +22,7 @@ class DltPayloadBuilder implements PayloadBuilderInterface
     {
         return [
             'sender_id' => $sms->getSenderId(),
-            'message' => $sms->getMessage(),
-            'entity_id' => $sms->getEntityId(),
-            'template_id' => $sms->getTemplateId(),
+            'message' => $sms->getMessage() ?: $sms->getTemplateId(),
             'variables_values' => $sms->getVariablesValues(),
         ];
     }

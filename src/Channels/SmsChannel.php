@@ -11,6 +11,7 @@ use function is_string;
 
 use Shakil\Fast2sms\Enums\SmsRoute;
 use Shakil\Fast2sms\Exceptions\Fast2smsException;
+use Shakil\Fast2sms\Exceptions\ValidationException;
 use Shakil\Fast2sms\Facades\Fast2sms;
 
 use function sprintf;
@@ -60,14 +61,23 @@ class SmsChannel
             return;
         }
 
+        if ($message->content === null && $message->templateId === null) {
+            throw ValidationException::emptyMessage();
+        }
+
+        $route = $message->route ?? SmsRoute::tryFrom(config('fast2sms.default_route', '')) ?? SmsRoute::DLT;
+
         $service = Fast2sms::to($message->to ?? $to)
-            ->route($message->route ?? SmsRoute::tryFrom(config('fast2sms.default_route', '')) ?? SmsRoute::DLT)
+            ->route($route)
             ->senderId($message->senderId ?? (string) config('fast2sms.default_sender_id', ''));
 
         if ($message->templateId !== null) {
             $service->templateId($message->templateId)
                 ->variables($message->variables ?? []);
-        } else {
+        }
+
+        // On the DLT route the template is the message, so the text is not sent.
+        if ($message->content !== null && ($message->templateId === null || $route === SmsRoute::DLT_MANUAL)) {
             $service->message($message->content);
         }
 

@@ -428,7 +428,10 @@ class SmsMessage implements Stringable
         if ($this->templateId) {
             $service->templateId($this->templateId)
                 ->variables($this->variables ?? []);
-        } else {
+        }
+
+        // On the DLT route the template is the message, so the text is not sent.
+        if (! $this->templateId || $this->route === SmsRoute::DLT_MANUAL) {
             $service->message((string) $this->content);
         }
 

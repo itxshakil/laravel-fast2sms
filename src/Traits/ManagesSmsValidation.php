@@ -10,6 +10,7 @@ use Shakil\Fast2sms\Contracts\PayloadBuilderInterface;
 use Shakil\Fast2sms\Enums\SmsRoute;
 use Shakil\Fast2sms\Exceptions\Fast2smsException;
 use Shakil\Fast2sms\Exceptions\ValidationException;
+use Shakil\Fast2sms\PayloadBuilders\DltManualPayloadBuilder;
 use Shakil\Fast2sms\PayloadBuilders\DltPayloadBuilder;
 use Shakil\Fast2sms\PayloadBuilders\OtpPayloadBuilder;
 use Shakil\Fast2sms\PayloadBuilders\QuickPayloadBuilder;
@@ -29,7 +30,8 @@ trait ManagesSmsValidation
 
         match ($this->route) {
             SmsRoute::QUICK => $this->assertNotEmpty($this->message, 'Message content is required for Quick SMS.'),
-            SmsRoute::DLT, SmsRoute::DLT_MANUAL => $this->validateDltParameters(),
+            SmsRoute::DLT => $this->validateDltParameters(),
+            SmsRoute::DLT_MANUAL => $this->validateDltManualParameters(),
             SmsRoute::OTP => $this->assertNotEmpty($this->message, 'OTP value is required for OTP SMS.'),
         };
     }
@@ -116,7 +118,8 @@ trait ManagesSmsValidation
     {
         return match ($this->route) {
             SmsRoute::QUICK => new QuickPayloadBuilder(),
-            SmsRoute::DLT, SmsRoute::DLT_MANUAL => new DltPayloadBuilder(),
+            SmsRoute::DLT => new DltPayloadBuilder(),
+            SmsRoute::DLT_MANUAL => new DltManualPayloadBuilder(),
             SmsRoute::OTP => new OtpPayloadBuilder(),
         };
     }
@@ -143,8 +146,19 @@ trait ManagesSmsValidation
         $this->assertNotEmpty($this->templateId, 'Template ID is required for DLT.');
         $this->assertNotEmpty($this->variablesValues, 'Variables values are required for DLT.');
         $this->assertNotEmpty($this->senderId, 'Sender ID is required for DLT.');
-        if ($this->route === SmsRoute::DLT_MANUAL) {
-            $this->assertNotEmpty($this->entityId, 'Entity ID is required for DLT.');
-        }
+    }
+
+    /**
+     * Validate parameters for a DLT Manual message.
+     *
+     * The template and entity IDs are optional: Fast2SMS fills them in when the
+     * template is in DLT Manager, and this package cannot know whether it is.
+     *
+     * @throws Fast2smsException
+     */
+    private function validateDltManualParameters(): void
+    {
+        $this->assertNotEmpty($this->message, 'The full approved message text is required for DLT Manual. Use ->message().');
+        $this->assertNotEmpty($this->senderId, 'Sender ID is required for DLT.');
     }
 }
