@@ -18,6 +18,8 @@ use Shakil\Fast2sms\Console\Commands\WhatsAppWabaDetails;
 use Shakil\Fast2sms\Contracts\AccountManagerInterface;
 use Shakil\Fast2sms\Contracts\ClientInterface;
 use Shakil\Fast2sms\Contracts\Fast2smsInterface;
+use Shakil\Fast2sms\Contracts\ImmediateSmsSenderInterface;
+use Shakil\Fast2sms\Contracts\ImmediateWhatsAppSenderInterface;
 use Shakil\Fast2sms\Contracts\SmsSenderInterface;
 use Shakil\Fast2sms\Contracts\WebhookHandlerInterface;
 use Shakil\Fast2sms\Contracts\WebhookManagerInterface;
@@ -44,12 +46,14 @@ class Fast2smsServiceProvider extends ServiceProvider
             Fast2sms::class,
             Fast2smsInterface::class,
             SmsSenderInterface::class,
+            ImmediateSmsSenderInterface::class,
             AccountManagerInterface::class,
             WebhookManagerInterface::class,
         ],
         'fast2sms.whatsapp' => [
             WhatsApp::class,
             WhatsAppInterface::class,
+            ImmediateWhatsAppSenderInterface::class,
             WhatsAppAccountInterface::class,
             WhatsAppTemplateInterface::class,
         ],

@@ -29,7 +29,6 @@ trait ManagesWhatsAppTemplates
         $numbersStr = is_array($numbers) ? implode(',', $numbers) : $numbers;
 
         $query = [
-            'authorization' => $this->config->apiKey,
             'message_id' => $templateId,
             'phone_number_id' => $phoneNumberId,
             'numbers' => $numbersStr,
@@ -47,10 +46,7 @@ trait ManagesWhatsAppTemplates
             $query['document_filename'] = $documentFilename;
         }
 
-        return $this->deliver(
-            $query,
-            fn (): ResponseInterface => $this->sendingClient('/whatsapp', $query)->get('/whatsapp', $query),
-        );
+        return $this->sendOnce('get', '/whatsapp', $query);
     }
 
     /**

@@ -82,6 +82,14 @@ class Fast2smsResponse implements ResponseInterface
         return $this->success;
     }
 
+    /**
+     * Whether the message was handed to the queue instead of being sent.
+     */
+    public function isQueued(): bool
+    {
+        return ($this->data['queued'] ?? false) === true;
+    }
+
     public function getErrorCode(): ?int
     {
         return $this->data['status_code'] ?? null;

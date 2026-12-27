@@ -9,10 +9,11 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Shakil\Fast2sms\Contracts\SmsSenderInterface;
+use Shakil\Fast2sms\Contracts\ImmediateSmsSenderInterface;
+use Shakil\Fast2sms\Contracts\ResponseInterface;
 use Shakil\Fast2sms\DataTransferObjects\SmsParameters;
-use Shakil\Fast2sms\Enums\SmsLanguage;
-use Shakil\Fast2sms\Exceptions\Fast2smsException;
+use Shakil\Fast2sms\Traits\HandlesSendJob;
+use Throwable;
 
 /**
  * Job for handling asynchronous SMS sending through Fast2sms.
@@ -20,6 +21,7 @@ use Shakil\Fast2sms\Exceptions\Fast2smsException;
 class SendSmsJob implements ShouldQueue
 {
     use Dispatchable;
+    use HandlesSendJob;
     use InteractsWithQueue;
     use Queueable;
     use SerializesModels;
@@ -34,43 +36,10 @@ class SendSmsJob implements ShouldQueue
     /**
      * Execute the job.
      *
-     * @throws Fast2smsException
+     * @throws Throwable
      */
-    public function handle(SmsSenderInterface $fast2sms): void
+    public function handle(ImmediateSmsSenderInterface $fast2sms): void
     {
-        $fast2sms
-            ->to($this->parameters->numbers)
-            ->message($this->parameters->message)
-            ->route($this->parameters->route);
-
-        if ($this->parameters->language instanceof SmsLanguage) {
-            $fast2sms->language($this->parameters->language);
-        }
-
-        if ($this->parameters->senderId) {
-            $fast2sms->senderId($this->parameters->senderId);
-        }
-
-        if ($this->parameters->entityId) {
-            $fast2sms->entityId($this->parameters->entityId);
-        }
-
-        if ($this->parameters->templateId) {
-            $fast2sms->templateId($this->parameters->templateId);
-        }
-
-        if ($this->parameters->variablesValues) {
-            $fast2sms->variables($this->parameters->variablesValues);
-        }
-
-        if ($this->parameters->flash) {
-            $fast2sms->flash();
-        }
-
-        if ($this->parameters->scheduleTime) {
-            $fast2sms->schedule($this->parameters->scheduleTime);
-        }
-
-        $fast2sms->send();
+        $this->attemptSend(fn (string $sendId): ResponseInterface => $fast2sms->sendParameters($this->parameters, $sendId));
     }
 }

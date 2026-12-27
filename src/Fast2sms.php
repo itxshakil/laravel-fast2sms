@@ -5,15 +5,17 @@ declare(strict_types=1);
 namespace Shakil\Fast2sms;
 
 use Override;
-use Psr\SimpleCache\InvalidArgumentException;
 use Shakil\Fast2sms\Contracts\Fast2smsInterface;
+use Shakil\Fast2sms\Contracts\ImmediateSmsSenderInterface;
 use Shakil\Fast2sms\Contracts\ResponseInterface;
 use Shakil\Fast2sms\Contracts\WhatsAppInterface;
+use Shakil\Fast2sms\DataTransferObjects\SmsParameters;
 use Shakil\Fast2sms\Exceptions\DuplicateSendException;
 use Shakil\Fast2sms\Exceptions\Fast2smsException;
 use Shakil\Fast2sms\Exceptions\InsufficientBalanceException;
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
 use Shakil\Fast2sms\Exceptions\ValidationException;
+use Shakil\Fast2sms\Responses\SmsResponse;
 use Shakil\Fast2sms\Traits\ManagesAccount;
 use Shakil\Fast2sms\Traits\ManagesSms;
 use Shakil\Fast2sms\Traits\ManagesWebhooks;
@@ -26,30 +28,62 @@ use Throwable;
  * such as Quick, DLT, and OTP, as well as checking wallet balance and
  * retrieving DLT manager details.
  */
-class Fast2sms extends BaseFast2smsService implements Fast2smsInterface
+class Fast2sms extends BaseFast2smsService implements Fast2smsInterface, ImmediateSmsSenderInterface
 {
     use ManagesAccount;
     use ManagesSms;
     use ManagesWebhooks;
 
     /**
-     * Send an SMS using the currently configured parameters.
+     * Send the SMS, in the background when queued sending is enabled.
      *
      * @throws DuplicateSendException
      * @throws InsufficientBalanceException
      * @throws ThrottleExceededException
      * @throws ValidationException
      * @throws Fast2smsException
-     * @throws InvalidArgumentException
      * @throws Throwable
      */
     public function send(): ResponseInterface
+    {
+        if (! $this->shouldQueue()) {
+            return $this->sendNow();
+        }
+
+        $this->queue();
+
+        return SmsResponse::queued();
+    }
+
+    /**
+     * {@inheritdoc}
+     *
+     * @throws Fast2smsException
+     * @throws Throwable
+     */
+    public function sendNow(): ResponseInterface
     {
         try {
             return $this->executeSend();
         } finally {
             $this->afterApiCall();
         }
+    }
+
+    /**
+     * {@inheritdoc}
+     *
+     * @throws Fast2smsException
+     * @throws Throwable
+     */
+    public function sendParameters(SmsParameters $parameters, ?string $sendId = null): ResponseInterface
+    {
+        $sender = clone $this;
+        $sender->resetParameters();
+        $sender->sendId = $sendId;
+        $sender->fillParameters($parameters);
+
+        return $sender->sendNow();
     }
 
     /**

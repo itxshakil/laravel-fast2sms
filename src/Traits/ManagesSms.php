@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Shakil\Fast2sms\Traits;
 
+use Closure;
+
+use function count;
+
 use DateTimeInterface;
 use Illuminate\Support\Collection;
-use Psr\SimpleCache\InvalidArgumentException;
 use Shakil\Fast2sms\Contracts\ResponseInterface;
 use Shakil\Fast2sms\DataTransferObjects\SmsParameters;
 use Shakil\Fast2sms\Enums\SmsLanguage;
@@ -174,22 +177,17 @@ trait ManagesSms
      */
     public function queue(): void
     {
-        $this->ensureSmsInitialized();
+        try {
+            $this->ensureSmsInitialized();
+            $this->validateForRoute();
 
-        $this->validateForRoute();
+            $job = $this->configureJob(new SendSmsJob(SmsParameters::fromFast2sms($this)));
+        } finally {
+            $this->resetParameters();
+        }
 
-        $parameters = SmsParameters::fromFast2sms($this);
-
-        $job = new SendSmsJob($parameters);
-
-        $this->queueConnection && $job->onConnection($this->queueConnection);
-        $this->queueName && $job->onQueue($this->queueName);
-        $this->queueDelay && $job->delay($this->queueDelay);
-
+        // Last, because the sync driver sends with this same instance.
         dispatch($job);
-
-        $this->resetQueueConfig();
-        $this->resetParameters();
     }
 
     /**
@@ -383,6 +381,28 @@ trait ManagesSms
     }
 
     /**
+     * Load a complete message into the builder.
+     */
+    protected function fillParameters(SmsParameters $parameters): void
+    {
+        $this->to($parameters->numbers)->route($parameters->route)->flash($parameters->flash);
+
+        $this->message = $parameters->message;
+        $this->entityId = $parameters->entityId;
+        $this->templateId = $parameters->templateId;
+        $this->senderId = $parameters->senderId ?: $this->senderId;
+        $this->language = $parameters->language ?? $this->language;
+
+        if ($parameters->variablesValues) {
+            $this->variables($parameters->variablesValues);
+        }
+
+        if ($parameters->scheduleTime) {
+            $this->schedule($parameters->scheduleTime);
+        }
+    }
+
+    /**
      * Initialize SMS default parameters from configuration.
      */
     protected function initializeSmsDefaults(): void
@@ -397,7 +417,6 @@ trait ManagesSms
      *
      * @throws Fast2smsException
      * @throws Throwable
-     * @throws InvalidArgumentException
      * @throws DuplicateSendException
      * @throws InsufficientBalanceException
      * @throws ThrottleExceededException
@@ -416,36 +435,70 @@ trait ManagesSms
             $this->numbers = $this->filterValidRecipients($this->numbers);
         }
 
-        $commitDedup = $this->applySendGuards(implode(',', $this->numbers) . '|' . $this->message . '|' . $this->route->value);
+        $dedupKey = (string) json_encode($this->buildPayloadForRoute());
+        $release = $this->applySendGuards($dedupKey);
 
+        // Lets a retry skip the batches that already went out: a job retry shares
+        // its send ID, and a repeated call shares its content when dedup is on.
+        $attemptId = $this->sendId ?? ($this->dedupTtl() > 0 ? $dedupKey : null);
+
+        $payloads = $this->payloadsForBatches();
         $response = null;
+        $delivered = 0;
 
-        foreach ($this->chunkRecipients($this->numbers) as $chunk) {
-            $this->numbers = $chunk;
-            $response = $this->sendPayload($this->buildPayloadForRoute());
+        try {
+            foreach ($payloads as $payload) {
+                if ($this->wasSent($payload, $attemptId)) {
+                    $delivered++;
+                    $response = SmsResponse::alreadySent();
 
-            if (! $response->isSuccess()) {
-                return $response;
+                    continue;
+                }
+
+                $response = $this->sendPayload($payload, function () use ($payload, $attemptId, &$delivered): void {
+                    $delivered++;
+                    $this->markSent($payload, $attemptId);
+                });
+
+                if (! $response->isSuccess()) {
+                    break;
+                }
+            }
+        } finally {
+            if ($delivered < count($payloads)) {
+                $release();
+            } elseif ($this->sendId === null && $attemptId !== null) {
+                array_walk($payloads, fn (array $payload) => $this->forgetSent($payload, $attemptId));
             }
         }
 
-        if ($response === null) {
-            throw new Fast2smsException('No API response was received — the recipient list may have been empty after chunking.');
+        return $response ?? throw new Fast2smsException('No API response was received — the recipient list may have been empty after chunking.');
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    protected function payloadsForBatches(): array
+    {
+        $payloads = [];
+
+        foreach ($this->chunkRecipients($this->numbers) as $chunk) {
+            $this->numbers = $chunk;
+            $payloads[] = $this->buildPayloadForRoute();
         }
 
-        $commitDedup();
-
-        return $response;
+        return $payloads;
     }
 
     /**
      * Post one payload and report the outcome as an event.
      *
      * @param array<string, mixed> $payload
+     * @param Closure():void       $onSuccess Runs before listeners, so a failing listener cannot cause a resend.
      *
      * @throws Throwable
      */
-    protected function sendPayload(array $payload): ResponseInterface
+    protected function sendPayload(array $payload, Closure $onSuccess): ResponseInterface
     {
         try {
             $response = $this->sendingClient('/bulkV2', $payload)->post('/bulkV2', $payload);
@@ -455,9 +508,17 @@ trait ManagesSms
             throw $e;
         }
 
-        $this->fireEvent(static fn (): SmsFailed|SmsSent => $response->isSuccess() && $response instanceof SmsResponse
-            ? new SmsSent($payload, $response)
-            : new SmsFailed($payload, ApiException::fromRefusal($response), $response->getRawData()));
+        if (! $response->isSuccess()) {
+            $this->fireEvent(static fn (): SmsFailed => new SmsFailed($payload, ApiException::fromRefusal($response), $response->getRawData()));
+
+            return $response;
+        }
+
+        $onSuccess();
+
+        if ($response instanceof SmsResponse) {
+            $this->fireEvent(static fn (): SmsSent => new SmsSent($payload, $response));
+        }
 
         return $response;
     }

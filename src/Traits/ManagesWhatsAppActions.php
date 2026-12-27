@@ -7,6 +7,7 @@ namespace Shakil\Fast2sms\Traits;
 use function is_array;
 
 use Shakil\Fast2sms\Contracts\ResponseInterface;
+use Shakil\Fast2sms\Enums\WhatsAppType;
 use Shakil\Fast2sms\Responses\WhatsAppResponse;
 use Throwable;
 
@@ -19,14 +20,7 @@ trait ManagesWhatsAppActions
      */
     public function sendInteractive(array $interactive): WhatsAppResponse
     {
-        try {
-            return $this->sendMetaMessage($this->getTo() ?? '', [
-                'type' => 'interactive',
-                'interactive' => $interactive,
-            ]);
-        } finally {
-            $this->afterApiCall();
-        }
+        return $this->startMessage(WhatsAppType::INTERACTIVE)->interactive($interactive)->send();
     }
 
     /**
@@ -36,27 +30,7 @@ trait ManagesWhatsAppActions
      */
     public function sendLocation(float $latitude, float $longitude, ?string $name = null, ?string $address = null): WhatsAppResponse
     {
-        $location = [
-            'latitude' => $latitude,
-            'longitude' => $longitude,
-        ];
-
-        if ($name) {
-            $location['name'] = $name;
-        }
-
-        if ($address) {
-            $location['address'] = $address;
-        }
-
-        try {
-            return $this->sendMetaMessage($this->getTo() ?? '', [
-                'type' => 'location',
-                'location' => $location,
-            ]);
-        } finally {
-            $this->afterApiCall();
-        }
+        return $this->startMessage(WhatsAppType::LOCATION)->location($latitude, $longitude, $name, $address)->send();
     }
 
     /**
@@ -66,17 +40,7 @@ trait ManagesWhatsAppActions
      */
     public function sendReaction(string $messageId, string $emoji): WhatsAppResponse
     {
-        try {
-            return $this->sendMetaMessage($this->getTo() ?? '', [
-                'type' => 'reaction',
-                'reaction' => [
-                    'message_id' => $messageId,
-                    'emoji' => $emoji,
-                ],
-            ]);
-        } finally {
-            $this->afterApiCall();
-        }
+        return $this->startMessage(WhatsAppType::REACTION)->messageId($messageId)->emoji($emoji)->send();
     }
 
     /**

@@ -26,6 +26,23 @@ class WhatsAppResponse extends Fast2smsResponse
     }
 
     /**
+     * The reply for a message handed to the queue. Listen for WhatsAppSent to
+     * get the final reply.
+     */
+    public static function queued(): self
+    {
+        return new self(['success' => true, 'queued' => true, 'message' => 'Queued for sending.']);
+    }
+
+    /**
+     * The reply for a retry whose message had already gone out.
+     */
+    public static function alreadySent(): self
+    {
+        return new self(['success' => true, 'duplicate_request' => true, 'message' => 'Already sent.']);
+    }
+
+    /**
      * Meta-format replies carry no success flag at all, so a reply without one
      * counts as accepted unless it describes an error.
      */

@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace Shakil\Fast2sms\Traits;
 
+use Illuminate\Support\Str;
+
+use function is_array;
+
 use Shakil\Fast2sms\Exceptions\ConfigurationException;
+use Shakil\Fast2sms\Jobs\SendSmsJob;
+use Shakil\Fast2sms\Jobs\SendWhatsAppJob;
 
 trait HasQueueing
 {
@@ -58,15 +64,57 @@ trait HasQueueing
     }
 
     /**
+     * Whether send() should dispatch a job. The fake always records directly.
+     */
+    protected function shouldQueue(): bool
+    {
+        return $this->queuingEnabled() && ! self::isFaking();
+    }
+
+    /**
+     * Apply the per-send queue options, falling back to the config.
+     */
+    protected function configureJob(SendSmsJob|SendWhatsAppJob $job): SendSmsJob|SendWhatsAppJob
+    {
+        $connection = $this->queueConnection ?? config('fast2sms.queue.connection');
+        $queue = $this->queueName ?? config('fast2sms.queue.name');
+        $tries = (int) config('fast2sms.queue.tries', 0);
+
+        if ($connection) {
+            $job->onConnection($connection);
+        }
+
+        // "default" is the shipped value and means the connection's own default
+        // queue, which is not always named "default".
+        if ($queue && ($this->queueName !== null || $queue !== 'default')) {
+            $job->onQueue($queue);
+        }
+
+        if ($this->queueDelay) {
+            $job->delay($this->queueDelay);
+        }
+
+        $job->tries = $tries > 0 ? $tries : null;
+        $job->sendId = (string) Str::uuid();
+
+        return $job;
+    }
+
+    private function queuingEnabled(): bool
+    {
+        $config = config('fast2sms.queue', false);
+
+        return (bool) (is_array($config) ? ($config['enabled'] ?? false) : $config);
+    }
+
+    /**
      * Ensure queuing is enabled in config before setting queue options.
      *
      * @throws ConfigurationException
      */
     private function ensureQueuingEnabled(): void
     {
-        $enabled = config('fast2sms.queue.enabled', config('fast2sms.queue', false));
-
-        if (! $enabled) {
+        if (! $this->queuingEnabled()) {
             throw ConfigurationException::queuingNotEnabled();
         }
     }

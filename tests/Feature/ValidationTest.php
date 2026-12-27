@@ -135,6 +135,6 @@ class ValidationTest extends TestCase
         $this->expectException(TypeError::class);
         $this->expectExceptionMessage('Shakil\Fast2sms\Fast2sms::dltManager(): Argument #1 ($type) must be of type Shakil\Fast2sms\Enums\DltManagerType, string given');
 
-        Fast2sms::dltManager('invalid-type');
+        $this->app->call('fast2sms@dltManager', ['type' => 'invalid-type']);
     }
 }

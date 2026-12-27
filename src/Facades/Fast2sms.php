@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Facade;
 use Shakil\Fast2sms\Contracts\ResponseInterface;
 use Shakil\Fast2sms\Contracts\WebhookHandlerInterface;
 use Shakil\Fast2sms\Contracts\WhatsAppInterface;
+use Shakil\Fast2sms\Enums\DltManagerType;
 use Shakil\Fast2sms\Enums\SmsLanguage;
 use Shakil\Fast2sms\Enums\SmsRoute;
 use Shakil\Fast2sms\Enums\WhatsAppType;
@@ -34,8 +35,12 @@ use Shakil\Fast2sms\Testing\RecordedWhatsAppSend;
  * @method static ResponseInterface                     quick(string|array<int, string> $numbers, string $message, ?SmsLanguage $language = null)
  * @method static ResponseInterface                     dlt(string|array<int, string> $numbers, string $templateId, array<int|string, mixed>|string $variablesValues, ?string $senderId = null, ?string $entityId = null)
  * @method static ResponseInterface                     otp(string|array<int, string> $numbers, string $otpValue)
- * @method static ResponseInterface                     checkBalance()
- * @method static ResponseInterface                     dltManager(string $type)
+ * @method static void                                  quickQueue(string|array<int, string> $numbers, string $message, ?SmsLanguage $language = null)
+ * @method static void                                  dltQueue(string|array<int, string> $numbers, string $templateId, array<int|string, mixed>|string $variablesValues, ?string $senderId = null, ?string $entityId = null)
+ * @method static void                                  otpQueue(string|array<int, string> $numbers, string $otpValue)
+ * @method static ResponseInterface                     sendNow()
+ * @method static ResponseInterface                     checkBalance(?float $threshold = null)
+ * @method static ResponseInterface                     dltManager(DltManagerType $type)
  * @method static WhatsAppInterface                     whatsapp()
  * @method static WhatsAppInterface                     viaWhatsApp(string|array<int, string>|null $to = null)
  * @method static WebhookHandlerInterface               webhook()

@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Shakil\Fast2sms\Channels;
 
 use BadMethodCallException;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 
 use function is_string;
 
+use Shakil\Fast2sms\Contracts\ImmediateWhatsAppSenderInterface;
+use Shakil\Fast2sms\Contracts\WhatsAppInterface;
 use Shakil\Fast2sms\Enums\WhatsAppType;
 use Shakil\Fast2sms\Exceptions\Fast2smsException;
 use Shakil\Fast2sms\Facades\Fast2sms;
@@ -43,7 +46,7 @@ class WhatsAppChannel
         $message = $notification->toWhatsApp($notifiable);
 
         if (is_string($message)) {
-            Fast2sms::viaWhatsApp($to)->type(WhatsAppType::TEXT)->body($message)->send();
+            $this->dispatch(Fast2sms::viaWhatsApp($to)->type(WhatsAppType::TEXT)->body($message), $notification);
 
             return;
         }
@@ -82,9 +85,7 @@ class WhatsAppChannel
         }
 
         if ($message->interactive) {
-            $service->interactive($message->interactive)->send();
-
-            return;
+            $service->interactive($message->interactive);
         }
 
         if ($message->location) {
@@ -93,17 +94,23 @@ class WhatsAppChannel
                 $message->location['longitude'],
                 $message->location['name'] ?? null,
                 $message->location['address'] ?? null,
-            )->send();
-
-            return;
+            );
         }
 
         if ($type === WhatsAppType::REACTION) {
-            $service->messageId($message->messageId ?? '')->emoji($message->emoji ?? '')->send();
-
-            return;
+            $service->messageId($message->messageId ?? '')->emoji($message->emoji ?? '');
         }
 
-        $service->send();
+        $this->dispatch($service, $notification);
+    }
+
+    /**
+     * A queued notification already runs in a worker, so it is sent right away.
+     */
+    private function dispatch(WhatsAppInterface $service, Notification $notification): void
+    {
+        $notification instanceof ShouldQueue && $service instanceof ImmediateWhatsAppSenderInterface
+            ? $service->sendNow()
+            : $service->send();
     }
 }

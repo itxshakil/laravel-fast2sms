@@ -9,8 +9,16 @@ namespace Shakil\Fast2sms\Exceptions;
  */
 class ThrottleExceededException extends Fast2smsException
 {
-    public static function limitReached(int $count, int $max): self
+    /**
+     * Seconds until another send is allowed.
+     */
+    public int $retryAfter = 60;
+
+    public static function limitReached(int $count, int $max, int $retryAfter = 60): self
     {
-        return new self("Send rate limit exceeded: $count sends in the current minute (max: $max).");
+        $exception = new self("Send rate limit exceeded: $count sends in the current minute (max: $max).");
+        $exception->retryAfter = max(1, $retryAfter);
+
+        return $exception;
     }
 }

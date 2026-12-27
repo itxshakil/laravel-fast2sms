@@ -17,10 +17,7 @@ trait ManagesWhatsAppAccount
      */
     public function getWabaDetails(string $type = 'number'): WhatsAppResponse
     {
-        $payload = [
-            'authorization' => $this->config->apiKey,
-            'type' => $type,
-        ];
+        $payload = ['type' => $type];
 
         try {
             return new WhatsAppResponse($this->client()->get('/dlt_manager/whatsapp', $payload)->getRawData());

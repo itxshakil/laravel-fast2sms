@@ -5,14 +5,16 @@ declare(strict_types=1);
 namespace Shakil\Fast2sms\Traits;
 
 use Closure;
+use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
-use Psr\SimpleCache\InvalidArgumentException;
+use Illuminate\Support\Str;
 use Shakil\Fast2sms\Events\LowBalanceDetected;
 use Shakil\Fast2sms\Exceptions\DuplicateSendException;
 use Shakil\Fast2sms\Exceptions\InsufficientBalanceException;
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
 use Shakil\Fast2sms\Responses\WalletBalanceResponse;
 use Shakil\Fast2sms\Support\SendRateThrottle;
+use Throwable;
 
 /**
  * Provides shared send-guard logic: deduplication, rate throttle, and balance gate.
@@ -20,57 +22,142 @@ use Shakil\Fast2sms\Support\SendRateThrottle;
 trait AppliesSendGuards
 {
     /**
-     * Check all send guards and return a closure that commits the deduplication
-     * cache entry. The caller MUST invoke the returned closure only after a
-     * successful send so that a failed attempt does not block legitimate retries.
+     * How long Fast2SMS itself remembers a duplicate key.
+     */
+    private const int SEND_ID_TTL = 48 * 60 * 60;
+
+    /**
+     * Check all send guards.
      *
-     * @return Closure(): void Dedup commit callback (no-op when dedup is disabled).
+     * The message is reserved before it is sent, so two workers cannot both
+     * pass the duplicate check. The caller MUST invoke the returned closure if
+     * the send fails, so that a legitimate retry is not blocked.
+     *
+     * @return Closure(): void Gives up the reservation (no-op when dedup is disabled).
      *
      * @throws DuplicateSendException
      * @throws InsufficientBalanceException
-     * @throws InvalidArgumentException
      * @throws ThrottleExceededException
      */
     protected function applySendGuards(string $dedupKey): Closure
     {
-        $commitDedup = static function (): void {};
+        $release = $this->reserveSend($dedupKey);
 
-        if (config('fast2sms.deduplication.enabled', false)) {
-            $hash = md5($dedupKey);
-            $store = config('fast2sms.deduplication.store');
-            $cache = $store ? Cache::store($store) : Cache::store();
-            $key = 'fast2sms:dedup:' . $hash;
-
-            if ($cache->has($key)) {
-                throw DuplicateSendException::detected($hash);
+        try {
+            if (config('fast2sms.throttle.enabled', false)) {
+                (new SendRateThrottle())->check();
             }
 
-            $commitDedup = static function () use ($cache, $key): void {
-                $cache->put($key, true, (int) config('fast2sms.deduplication.ttl', 60));
-            };
-        }
-
-        if (config('fast2sms.throttle.enabled', false)) {
-            (new SendRateThrottle())->check();
-        }
-
-        if (config('fast2sms.balance_gate.enabled', false)) {
-            /** @var WalletBalanceResponse $balanceResponse */
-            $balanceResponse = $this->executeApiCall([], '/wallet');
-            $balance = (float) $balanceResponse->balance;
-            $threshold = (float) config('fast2sms.balance_gate.threshold', 10.0);
-
-            if ($balance <= $threshold) {
-                if (config('fast2sms.events.enabled', true)) {
-                    event(new LowBalanceDetected($balance, $threshold));
-                }
-
-                if (config('fast2sms.balance_gate.abort', true)) {
-                    throw InsufficientBalanceException::belowThreshold($balance, $threshold);
-                }
+            if (config('fast2sms.balance_gate.enabled', false)) {
+                $this->checkBalanceGate();
             }
+        } catch (Throwable $e) {
+            $release();
+
+            throw $e;
         }
 
-        return $commitDedup;
+        return $release;
+    }
+
+    /**
+     * Whether an earlier attempt at this same send already delivered the payload.
+     *
+     * @param array<string, mixed> $payload
+     */
+    protected function wasSent(array $payload, ?string $attemptId): bool
+    {
+        return $attemptId !== null && $this->guardCache()->has($this->sentKey($payload, $attemptId));
+    }
+
+    /**
+     * Remember that the payload was delivered, so a retry skips it.
+     *
+     * @param array<string, mixed> $payload
+     */
+    protected function markSent(array $payload, ?string $attemptId): void
+    {
+        if ($attemptId !== null) {
+            $ttl = $this->sendId === null ? $this->dedupTtl() : self::SEND_ID_TTL;
+
+            $this->guardCache()->put($this->sentKey($payload, $attemptId), true, $ttl);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    protected function forgetSent(array $payload, string $attemptId): void
+    {
+        $this->guardCache()->forget($this->sentKey($payload, $attemptId));
+    }
+
+    protected function dedupTtl(): int
+    {
+        return config('fast2sms.deduplication.enabled', false)
+            ? max(0, (int) config('fast2sms.deduplication.ttl', 60))
+            : 0;
+    }
+
+    /**
+     * @return Closure(): void
+     *
+     * @throws DuplicateSendException
+     */
+    private function reserveSend(string $dedupKey): Closure
+    {
+        $ttl = $this->dedupTtl();
+
+        if ($ttl === 0) {
+            return static function (): void {};
+        }
+
+        $cache = $this->guardCache();
+        $hash = hash('sha256', $dedupKey);
+        $key = 'fast2sms:dedup:' . $hash;
+        $owner = $this->sendId ?? (string) Str::uuid();
+
+        // A job that was interrupted finds its own reservation and carries on.
+        if (! $cache->add($key, $owner, $ttl) && $cache->get($key) !== $owner) {
+            throw DuplicateSendException::detected($hash);
+        }
+
+        return static function () use ($cache, $key): void {
+            $cache->forget($key);
+        };
+    }
+
+    /**
+     * @throws InsufficientBalanceException
+     */
+    private function checkBalanceGate(): void
+    {
+        /** @var WalletBalanceResponse $balanceResponse */
+        $balanceResponse = $this->executeApiCall([], '/wallet');
+        $balance = (float) $balanceResponse->balance;
+        $threshold = (float) config('fast2sms.balance_gate.threshold', 10.0);
+
+        if ($balance > $threshold) {
+            return;
+        }
+
+        $this->fireEvent(static fn (): LowBalanceDetected => new LowBalanceDetected($balance, $threshold));
+
+        if (config('fast2sms.balance_gate.abort', true)) {
+            throw InsufficientBalanceException::belowThreshold($balance, $threshold);
+        }
+    }
+
+    private function guardCache(): Repository
+    {
+        return Cache::store(config('fast2sms.deduplication.store') ?: null);
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private function sentKey(array $payload, string $attemptId): string
+    {
+        return 'fast2sms:sent:' . hash('sha256', $attemptId . '|' . json_encode($payload));
     }
 }
