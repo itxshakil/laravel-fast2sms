@@ -195,7 +195,7 @@ final class ReviewRegressionTest extends TestCase
             $job->setJob($queued);
 
             try {
-                $this->app->call([$job, 'handle']);
+                $job->handle($this->app->make(ImmediateSmsSenderInterface::class));
             } catch (ApiException) {
             }
 
