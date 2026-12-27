@@ -6,6 +6,9 @@ namespace Shakil\Fast2sms\Traits;
 
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+
+use function is_string;
+
 use Shakil\Fast2sms\Contracts\PayloadBuilderInterface;
 use Shakil\Fast2sms\Enums\SmsRoute;
 use Shakil\Fast2sms\Exceptions\Fast2smsException;
@@ -54,6 +57,34 @@ trait ManagesSmsValidation
             $this->resolveBuilder()->build($this),
             $this->scheduleTime ? ['schedule_time' => $this->scheduleTime] : [],
         );
+    }
+
+    /**
+     * Give every number its own entry, so de-duplication, batching and
+     * validation also work on "9876543210,9123456789".
+     *
+     * @param  array<int|string, string|int> $numbers
+     * @return array<int, string|int>
+     */
+    protected function splitRecipients(array $numbers): array
+    {
+        $split = [];
+
+        foreach ($numbers as $number) {
+            if (! is_string($number)) {
+                $split[] = $number;
+
+                continue;
+            }
+
+            foreach (explode(',', $number) as $part) {
+                if (mb_trim($part) !== '') {
+                    $split[] = mb_trim($part);
+                }
+            }
+        }
+
+        return $split;
     }
 
     /**

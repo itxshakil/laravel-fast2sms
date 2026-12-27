@@ -21,6 +21,7 @@ use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
 use Shakil\Fast2sms\Exceptions\ValidationException;
 use Shakil\Fast2sms\Jobs\SendSmsJob;
 use Shakil\Fast2sms\Responses\SmsResponse;
+use Shakil\Fast2sms\Support\ScheduleTime;
 use Throwable;
 
 trait ManagesSms
@@ -72,7 +73,7 @@ trait ManagesSms
     protected bool $flash = false;
 
     /**
-     * The scheduled time for the SMS (YYYY-MM-DD-HH-MM).
+     * The scheduled time for the SMS (DD-MM-YYYY-HH-MM or a Unix timestamp).
      */
     protected ?string $scheduleTime = null;
 
@@ -200,9 +201,7 @@ trait ManagesSms
     {
         $this->ensureSmsInitialized();
 
-        $this->numbers = $numbers instanceof Collection
-            ? $numbers->all()
-            : (array) $numbers;
+        $this->numbers = $this->splitRecipients($numbers instanceof Collection ? $numbers->all() : (array) $numbers);
 
         return $this;
     }
@@ -275,20 +274,14 @@ trait ManagesSms
 
     /**
      * Schedule the SMS to be sent at a future time.
+     *
+     * Accepts a DateTime object, DD-MM-YYYY-HH-MM, a Unix timestamp or an ISO 8601 date.
      */
     public function schedule(string|DateTimeInterface $time): self
     {
         $this->ensureSmsInitialized();
 
-        if ($time instanceof DateTimeInterface) {
-            $time = $time->format('Y-m-d-H-i');
-        }
-
-        if (! preg_match('/^\d{4}-\d{2}-\d{2}-\d{2}-\d{2}$/', $time)) {
-            throw new Fast2smsException('Invalid schedule time format. Expected YYYY-MM-DD-HH-MM.');
-        }
-
-        $this->scheduleTime = $time;
+        $this->scheduleTime = ScheduleTime::format($time);
 
         return $this;
     }

@@ -245,7 +245,7 @@ class SmsMessage implements Stringable
     /**
      * Schedule the message for a future send time.
      *
-     * @param  string $scheduleTime ISO 8601 datetime or Unix timestamp string
+     * @param  string $scheduleTime DD-MM-YYYY-HH-MM, a Unix timestamp or an ISO 8601 date
      * @return $this
      */
     public function schedule(string $scheduleTime): self

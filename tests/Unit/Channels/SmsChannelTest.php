@@ -201,7 +201,7 @@ class SmsChannelTest extends TestCase
         $channel->send($notifiable, $notification);
 
         Fast2sms::assertSent(function ($parameters) {
-            return ($parameters['schedule_time'] ?? null) === '2025-12-31-10-00';
+            return ($parameters['schedule_time'] ?? null) === '31-12-2025-10-00';
         });
     }
 
