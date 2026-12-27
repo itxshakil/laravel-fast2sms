@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-27
+
+### Fixed
+
+- Without `FAST2SMS_WHATSAPP_PHONE_NUMBER_ID`, WhatsApp calls went to a broken URL such as `/whatsapp/v24.0//messages`. They now throw a `ConfigurationException` that names the setting, before anything is sent.
+- `queue()` on a WhatsApp message throws the same error right away, instead of failing later in the worker.
+
 ## [2.4.0] - 2026-12-27
 
 Makes queued sending work, stops duplicate WhatsApp messages, matches the current Fast2SMS docs, and adds Smart OTP, delivery reports and a setup checker.
@@ -290,7 +297,8 @@ Initial public release of the `laravel-fast2sms` package.
 - Input validation and sanitization
 - Rate limiting support
 
-[Unreleased]: https://github.com/itxshakil/laravel-fast2sms/compare/v2.4.0...HEAD
+[Unreleased]: https://github.com/itxshakil/laravel-fast2sms/compare/v2.4.1...HEAD
+[2.4.1]: https://github.com/itxshakil/laravel-fast2sms/compare/v2.4.0...v2.4.1
 [2.4.0]: https://github.com/itxshakil/laravel-fast2sms/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/itxshakil/laravel-fast2sms/compare/v2.2.1...v2.3.0
 [2.2.1]: https://github.com/itxshakil/laravel-fast2sms/compare/v2.2.0...v2.2.1
