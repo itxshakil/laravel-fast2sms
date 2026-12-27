@@ -274,7 +274,6 @@ trait ManagesWhatsAppParameters
             $this->afterApiCall();
         }
 
-        // Last, because the sync driver sends with this same instance.
         dispatch($job);
     }
 

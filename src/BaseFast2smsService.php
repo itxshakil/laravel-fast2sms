@@ -17,8 +17,10 @@ use Shakil\Fast2sms\Events\SmsFailed;
 use Shakil\Fast2sms\Events\SmsSent;
 use Shakil\Fast2sms\Events\WhatsAppFailed;
 use Shakil\Fast2sms\Events\WhatsAppSent;
+use Shakil\Fast2sms\Exceptions\ApiException;
 use Shakil\Fast2sms\Exceptions\ConfigurationException;
 use Shakil\Fast2sms\Traits\HandlesFaking;
+use Throwable;
 
 /**
  * Base class for Fast2sms service, handling core functionality.
@@ -105,6 +107,44 @@ abstract class BaseFast2smsService
         if (config('fast2sms.events.enabled', true)) {
             event($event());
         }
+    }
+
+    /**
+     * Perform a request and report its outcome as an event.
+     *
+     * $onSuccess runs before any listener. A listener that throws would otherwise
+     * leave a delivered message looking unsent, and a retry would bill it again.
+     *
+     * @template TResponse of ResponseInterface
+     *
+     * @param  Closure():TResponse                                  $request
+     * @param  Closure():void                                       $onSuccess
+     * @param  Closure(TResponse):object                            $sentEvent
+     * @param  Closure(Throwable, array<string, mixed>|null):object $failedEvent
+     * @return TResponse
+     *
+     * @throws Throwable
+     */
+    protected function requestAndReport(Closure $request, Closure $onSuccess, Closure $sentEvent, Closure $failedEvent): ResponseInterface
+    {
+        try {
+            $response = $request();
+        } catch (Throwable $e) {
+            $this->fireEvent(static fn (): object => $failedEvent($e, null));
+
+            throw $e;
+        }
+
+        if (! $response->isSuccess()) {
+            $this->fireEvent(static fn (): object => $failedEvent(ApiException::fromRefusal($response), $response->getRawData()));
+
+            return $response;
+        }
+
+        $onSuccess();
+        $this->fireEvent(static fn (): object => $sentEvent($response));
+
+        return $response;
     }
 
     /**

@@ -9,6 +9,7 @@ use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Shakil\Fast2sms\Events\LowBalanceDetected;
+use Shakil\Fast2sms\Exceptions\ApiException;
 use Shakil\Fast2sms\Exceptions\DuplicateSendException;
 use Shakil\Fast2sms\Exceptions\InsufficientBalanceException;
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
@@ -145,7 +146,18 @@ trait AppliesSendGuards
     {
         /** @var WalletBalanceResponse $balanceResponse */
         $balanceResponse = $this->executeApiCall([], '/wallet');
-        $balance = (float) $balanceResponse->balance;
+        $balance = $balanceResponse->balance;
+        $abort = (bool) config('fast2sms.balance_gate.abort', true);
+
+        if ($balance === null) {
+            // Fast2SMS refused the lookup, which says nothing about the balance.
+            if ($abort) {
+                throw ApiException::fromRefusal($balanceResponse);
+            }
+
+            return;
+        }
+
         $threshold = (float) config('fast2sms.balance_gate.threshold', 10.0);
 
         if ($balance > $threshold) {
@@ -154,7 +166,7 @@ trait AppliesSendGuards
 
         $this->fireEvent(static fn (): LowBalanceDetected => new LowBalanceDetected($balance, $threshold));
 
-        if (config('fast2sms.balance_gate.abort', true)) {
+        if ($abort) {
             throw InsufficientBalanceException::belowThreshold($balance, $threshold);
         }
     }

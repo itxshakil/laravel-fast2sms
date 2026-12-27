@@ -9,6 +9,7 @@ use Closure;
 use function count;
 
 use DateTimeImmutable;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 
 use Illuminate\Support\Facades\Http;
@@ -118,6 +119,8 @@ class Fast2smsFake
                     }
                 }
 
+                $path = parse_url((string) $request->url(), PHP_URL_PATH) ?: '';
+
                 // Normalise payload keys to avoid issues with different API formats
                 if (isset($payload['to']) && ! isset($payload['numbers'])) {
                     $payload['numbers'] = $payload['to'];
@@ -126,14 +129,12 @@ class Fast2smsFake
                     $payload['template_id'] = $payload['message'] ?? null;
                 }
                 // A META-format request names its sender in the path.
-                if (preg_match('~/([^/]+)/messages$~D', (string) parse_url((string) $request->url(), PHP_URL_PATH), $match) === 1) {
+                if (preg_match('~/([^/]+)/messages$~D', $path, $match) === 1) {
                     $payload['phone_number_id'] ??= $match[1];
                 }
                 if (isset($payload['phone_number_id']) && ! isset($payload['sender_id'])) {
                     $payload['sender_id'] = $payload['phone_number_id'];
                 }
-
-                $path = parse_url((string) $request->url(), PHP_URL_PATH) ?? '';
 
                 // Lookups are not messages. The balance gate makes one before every send.
                 if (preg_match('~/(wallet|otp/verify|dlr/[^/]+|sms_logs|sms_summary)$~D', $path) !== 1) {
@@ -703,7 +704,7 @@ class Fast2smsFake
             variablesValues: $payload['variables_values'] ?? null,
             flash: (bool) ($payload['flash'] ?? false),
             scheduleTime: isset($payload['schedule_time']) ? (string) $payload['schedule_time'] : null,
-            udf: array_values(array_intersect_key($payload, array_flip(['udf1', 'udf2', 'udf3']))),
+            udf: array_values(Arr::only($payload, ['udf1', 'udf2', 'udf3'])),
             details: ($payload['sms_details'] ?? null) === '1',
         );
     }

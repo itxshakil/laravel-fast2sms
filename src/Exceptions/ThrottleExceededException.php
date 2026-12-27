@@ -14,6 +14,12 @@ class ThrottleExceededException extends Fast2smsException
      */
     public int $retryAfter = 60;
 
+    /**
+     * Seconds a queued job should wait. It grows with the number of waiting
+     * jobs, so a backlog does not all wake up at once.
+     */
+    public int $backlogDelay = 60;
+
     public static function limitReached(int $count, int $max, int $retryAfter = 60): self
     {
         $exception = new self("Send rate limit exceeded: $count sends in the current minute (max: $max).");

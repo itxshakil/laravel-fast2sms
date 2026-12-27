@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Shakil\Fast2sms\Traits;
 
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Validator;
 
 use function is_string;
 
@@ -78,8 +77,10 @@ trait ManagesSmsValidation
             }
 
             foreach (explode(',', $number) as $part) {
-                if (mb_trim($part) !== '') {
-                    $split[] = mb_trim($part);
+                $part = mb_trim($part);
+
+                if ($part !== '') {
+                    $split[] = $part;
                 }
             }
         }
@@ -129,9 +130,7 @@ trait ManagesSmsValidation
         $valid = [];
 
         foreach ($numbers as $number) {
-            $v = Validator::make(['number' => (string) $number], ['number' => [new Fast2smsPhone()]]);
-
-            if ($v->fails()) {
+            if (! Fast2smsPhone::isValid((string) $number)) {
                 Log::warning('[Fast2SMS] Stripped invalid recipient number.', ['number' => $number]);
             } else {
                 $valid[] = $number;

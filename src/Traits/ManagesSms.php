@@ -16,7 +16,6 @@ use Shakil\Fast2sms\Enums\SmsLanguage;
 use Shakil\Fast2sms\Enums\SmsRoute;
 use Shakil\Fast2sms\Events\SmsFailed;
 use Shakil\Fast2sms\Events\SmsSent;
-use Shakil\Fast2sms\Exceptions\ApiException;
 use Shakil\Fast2sms\Exceptions\DuplicateSendException;
 use Shakil\Fast2sms\Exceptions\Fast2smsException;
 use Shakil\Fast2sms\Exceptions\InsufficientBalanceException;
@@ -191,7 +190,6 @@ trait ManagesSms
             $this->resetParameters();
         }
 
-        // Last, because the sync driver sends with this same instance.
         dispatch($job);
     }
 
@@ -446,7 +444,7 @@ trait ManagesSms
 
         // Lets a retry skip the batches that already went out: a job retry shares
         // its send ID, and a repeated call shares its content when dedup is on.
-        $dedupKey = (string) json_encode($this->buildPayloadForRoute());
+        $dedupKey = hash('sha256', (string) json_encode($this->buildPayloadForRoute()));
         $attemptId = $this->sendId ?? ($this->dedupTtl() > 0 ? $dedupKey : null);
 
         $payloads = $this->payloadsForBatches();
@@ -498,36 +496,24 @@ trait ManagesSms
     }
 
     /**
-     * Post one payload and report the outcome as an event.
-     *
      * @param array<string, mixed> $payload
-     * @param Closure():void       $onSuccess Runs before listeners, so a failing listener cannot cause a resend.
+     * @param Closure():void       $onSuccess
      *
      * @throws Throwable
      */
     protected function sendPayload(array $payload, Closure $onSuccess): ResponseInterface
     {
-        try {
-            $response = $this->sendingClient('/bulkV2', $payload)->post('/bulkV2', $payload);
-        } catch (Throwable $e) {
-            $this->fireEvent(static fn (): SmsFailed => new SmsFailed($payload, $e));
+        return $this->requestAndReport(
+            function () use ($payload): SmsResponse {
+                $response = $this->sendingClient('/bulkV2', $payload)->post('/bulkV2', $payload);
 
-            throw $e;
-        }
-
-        if (! $response->isSuccess()) {
-            $this->fireEvent(static fn (): SmsFailed => new SmsFailed($payload, ApiException::fromRefusal($response), $response->getRawData()));
-
-            return $response;
-        }
-
-        $onSuccess();
-
-        if ($response instanceof SmsResponse) {
-            $this->fireEvent(static fn (): SmsSent => new SmsSent($payload, $response));
-        }
-
-        return $response;
+                // A custom client may return another type, but the event needs this one.
+                return $response instanceof SmsResponse ? $response : new SmsResponse($response->getRawData());
+            },
+            $onSuccess,
+            static fn (SmsResponse $response): SmsSent => new SmsSent($payload, $response),
+            static fn (Throwable $e, ?array $response): SmsFailed => new SmsFailed($payload, $e, $response),
+        );
     }
 
     /**

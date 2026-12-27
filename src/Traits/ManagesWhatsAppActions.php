@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Shakil\Fast2sms\Traits;
 
-use function is_array;
-
 use Shakil\Fast2sms\Contracts\ResponseInterface;
 use Shakil\Fast2sms\Enums\WhatsAppType;
 use Shakil\Fast2sms\Responses\WhatsAppResponse;
@@ -52,21 +50,7 @@ trait ManagesWhatsAppActions
      */
     public function block(string|array $numbers): WhatsAppResponse
     {
-        $numbers = is_array($numbers) ? $numbers : [$numbers];
-        $users = array_map(fn (string $n): array => ['input' => $n], $numbers);
-
-        $phoneNumberId = $this->senderPhoneNumberId();
-
-        $payload = [
-            'messaging_product' => 'whatsapp',
-            'block_users' => $users,
-        ];
-
-        try {
-            return $this->deliver($payload, fn (): ResponseInterface => $this->client()->post("/whatsapp/{$this->version}/{$phoneNumberId}/block_users", $payload));
-        } finally {
-            $this->afterApiCall();
-        }
+        return $this->changeBlockedUsers('post', $numbers);
     }
 
     /**
@@ -78,21 +62,7 @@ trait ManagesWhatsAppActions
      */
     public function unblock(string|array $numbers): WhatsAppResponse
     {
-        $numbers = is_array($numbers) ? $numbers : [$numbers];
-        $users = array_map(static fn (string $n): array => ['input' => $n], $numbers);
-
-        $phoneNumberId = $this->senderPhoneNumberId();
-
-        $payload = [
-            'messaging_product' => 'whatsapp',
-            'block_users' => $users,
-        ];
-
-        try {
-            return $this->deliver($payload, fn (): ResponseInterface => $this->client()->delete("/whatsapp/{$this->version}/{$phoneNumberId}/block_users", $payload));
-        } finally {
-            $this->afterApiCall();
-        }
+        return $this->changeBlockedUsers('delete', $numbers);
     }
 
     /**
@@ -165,6 +135,27 @@ trait ManagesWhatsAppActions
             ]));
         } finally {
             $this->forgetLookupSender();
+        }
+    }
+
+    /**
+     * @param 'post'|'delete'           $method
+     * @param string|array<int, string> $numbers
+     *
+     * @throws Throwable
+     */
+    private function changeBlockedUsers(string $method, string|array $numbers): WhatsAppResponse
+    {
+        $path = "/whatsapp/{$this->version}/{$this->senderPhoneNumberId()}/block_users";
+        $payload = [
+            'messaging_product' => 'whatsapp',
+            'block_users' => array_map(static fn (string $number): array => ['input' => $number], (array) $numbers),
+        ];
+
+        try {
+            return $this->deliver($payload, fn (): ResponseInterface => $this->client()->{$method}($path, $payload));
+        } finally {
+            $this->afterApiCall();
         }
     }
 }

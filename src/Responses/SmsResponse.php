@@ -30,7 +30,7 @@ class SmsResponse extends Fast2smsResponse
 
     public function getRequestId(): ?string
     {
-        return $this->data['request_id'] ?? null;
+        return $this->resolveRequestId();
     }
 
     /**

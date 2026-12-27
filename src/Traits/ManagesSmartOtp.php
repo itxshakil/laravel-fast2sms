@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Shakil\Fast2sms\Traits;
 
+use Illuminate\Support\Arr;
+
 use function in_array;
 
 use SensitiveParameter;
@@ -43,14 +45,14 @@ trait ManagesSmartOtp
             throw ConfigurationException::missingOtpId();
         }
 
-        return $this->postOtp('/otp/send', array_filter([
+        return $this->postOtp('/otp/send', Arr::whereNotNull([
             'mobile' => $mobile,
             'otp_id' => (string) $otpId,
             'otp_expiry' => $expiry ?? (int) config('fast2sms.otp.expiry', 15),
             'otp_length' => $otp === null ? $length ?? (int) config('fast2sms.otp.length', 6) : null,
             'otp' => $otp,
             'variables_values' => $variables === null ? null : implode('|', (array) $variables),
-        ], static fn (int|string|null $value): bool => $value !== null));
+        ]));
     }
 
     /**

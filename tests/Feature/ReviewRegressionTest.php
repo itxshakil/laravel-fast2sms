@@ -6,15 +6,21 @@ namespace Shakil\Fast2sms\Tests\Feature;
 
 use Closure;
 use Illuminate\Cache\RateLimiter;
+use Illuminate\Contracts\Queue\Job;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\Test;
 use Shakil\Fast2sms\Contracts\BatchWebhookHandlerInterface;
 use Shakil\Fast2sms\DataTransferObjects\SmsParameters;
 use Shakil\Fast2sms\Enums\SmsRoute;
+use Shakil\Fast2sms\Events\LowBalanceDetected;
+use Shakil\Fast2sms\Exceptions\ApiException;
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
 use Shakil\Fast2sms\Facades\Fast2sms;
+use Shakil\Fast2sms\Jobs\SendSmsJob;
 use Shakil\Fast2sms\Notifications\Messages\SmsMessage;
 use Shakil\Fast2sms\Support\OtpLimiter;
 use Shakil\Fast2sms\Support\SendRateThrottle;
@@ -143,6 +149,72 @@ final class ReviewRegressionTest extends TestCase
 
         $this->assertSame(0, Artisan::call('fast2sms:doctor', ['--offline' => true]));
         $this->assertStringContainsString('your own route', Artisan::output());
+    }
+
+    #[Test]
+    public function a_refused_balance_lookup_is_not_reported_as_an_empty_wallet(): void
+    {
+        config(['fast2sms.balance_gate.enabled' => true]);
+        Event::fake([LowBalanceDetected::class]);
+        Http::fake(['*/wallet' => Http::response(['return' => false, 'message' => 'Key has no wallet permission']), '*' => Http::response(self::SMS_OK)]);
+
+        try {
+            $this->app->make('fast2sms')->quick('9876543210', 'Hi');
+            $this->fail('The gate cannot be passed without a balance.');
+        } catch (ApiException $e) {
+            $this->assertSame('Key has no wallet permission', $e->getMessage());
+        }
+
+        config(['fast2sms.balance_gate.abort' => false]);
+        $this->assertTrue(Fast2sms::quick('9876543210', 'Hi')->isSuccess());
+        Event::assertNotDispatched(LowBalanceDetected::class);
+    }
+
+    #[Test]
+    public function only_an_unreadable_reply_is_worth_retrying_not_a_refusal(): void
+    {
+        $retries = function (mixed $body, int $status): bool {
+            $this->app->forgetInstance(Factory::class);
+            Http::clearResolvedInstances();
+            Http::fake(['*' => Http::response($body, $status)]);
+            $queued = $this->createStub(Job::class);
+            $queued->method('uuid')->willReturn('job-' . $status);
+            $failed = false;
+            $queued->method('fail')->willReturnCallback(static function () use (&$failed): void {
+                $failed = true;
+            });
+            $job = new SendSmsJob(new SmsParameters(['9876543210'], 'Hi', SmsRoute::QUICK));
+            $job->setJob($queued);
+
+            try {
+                $this->app->call([$job, 'handle']);
+            } catch (ApiException) {
+            }
+
+            return ! $failed;
+        };
+
+        $this->assertTrue($retries('<html>', 200));
+        $this->assertTrue($retries('<html>', 202));
+        $this->assertFalse($retries(['return' => false, 'status_code' => 200, 'message' => 'Blocked'], 200));
+    }
+
+    #[Test]
+    public function a_throttled_backlog_is_spread_over_the_next_minutes(): void
+    {
+        config(['fast2sms.throttle.max_per_minute' => 2]);
+        $this->freezeTime();
+        $delays = [];
+
+        for ($i = 0; $i < 7; $i++) {
+            try {
+                (new SendRateThrottle())->check();
+            } catch (ThrottleExceededException $e) {
+                $delays[] = [$e->retryAfter, $e->backlogDelay];
+            }
+        }
+
+        $this->assertSame([[60, 60], [60, 60], [60, 120], [60, 120], [60, 180]], $delays);
     }
 
     /**

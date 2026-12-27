@@ -14,6 +14,7 @@ use Shakil\Fast2sms\Exceptions\NetworkException;
 use Shakil\Fast2sms\Exceptions\RateLimitException;
 use Shakil\Fast2sms\Exceptions\ServerException;
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
+use Shakil\Fast2sms\Exceptions\UnreadableResponseException;
 use Throwable;
 
 /**
@@ -57,7 +58,7 @@ trait HandlesSendJob
                 throw $e;
             }
 
-            $this->postpone($e->retryAfter);
+            $this->postpone($e->backlogDelay);
         } catch (Throwable $e) {
             if (! $this->isWorthRetrying($e)) {
                 $this->fail($e);
@@ -92,6 +93,6 @@ trait HandlesSendJob
             || $e instanceof NetworkException
             || $e instanceof ServerException
             || $e instanceof RateLimitException
-            || ($e instanceof ApiException && $e->statusCode === 200);
+            || $e instanceof UnreadableResponseException;
     }
 }

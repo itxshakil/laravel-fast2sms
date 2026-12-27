@@ -18,7 +18,6 @@ use Shakil\Fast2sms\DataTransferObjects\WhatsAppParameters;
 use Shakil\Fast2sms\Enums\WhatsAppType;
 use Shakil\Fast2sms\Events\WhatsAppFailed;
 use Shakil\Fast2sms\Events\WhatsAppSent;
-use Shakil\Fast2sms\Exceptions\ApiException;
 use Shakil\Fast2sms\Exceptions\DuplicateSendException;
 use Shakil\Fast2sms\Exceptions\InsufficientBalanceException;
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
@@ -313,33 +312,19 @@ class WhatsApp extends BaseFast2smsService implements ImmediateWhatsAppSenderInt
     }
 
     /**
-     * Perform a WhatsApp request and report the outcome as an event.
-     *
      * @param array<string, mixed>        $payload   What the events report.
      * @param Closure():ResponseInterface $request
-     * @param (Closure():void)|null       $onSuccess Runs before listeners, so a failing listener cannot cause a resend.
+     * @param (Closure():void)|null       $onSuccess
      *
      * @throws Throwable
      */
     protected function deliver(array $payload, Closure $request, ?Closure $onSuccess = null): WhatsAppResponse
     {
-        try {
-            $response = new WhatsAppResponse($request()->getRawData());
-        } catch (Throwable $e) {
-            $this->fireEvent(static fn (): WhatsAppFailed => new WhatsAppFailed($payload, $e));
-
-            throw $e;
-        }
-
-        if (! $response->isSuccess()) {
-            $this->fireEvent(static fn (): WhatsAppFailed => new WhatsAppFailed($payload, ApiException::fromRefusal($response), $response->getRawData()));
-
-            return $response;
-        }
-
-        $onSuccess instanceof Closure && $onSuccess();
-        $this->fireEvent(static fn (): WhatsAppSent => new WhatsAppSent($payload, $response));
-
-        return $response;
+        return $this->requestAndReport(
+            static fn (): WhatsAppResponse => new WhatsAppResponse($request()->getRawData()),
+            $onSuccess ?? static function (): void {},
+            static fn (WhatsAppResponse $response): WhatsAppSent => new WhatsAppSent($payload, $response),
+            static fn (Throwable $e, ?array $response): WhatsAppFailed => new WhatsAppFailed($payload, $e, $response),
+        );
     }
 }

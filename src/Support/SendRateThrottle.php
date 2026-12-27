@@ -27,8 +27,13 @@ class SendRateThrottle
         $limiter = $this->limiter();
 
         // Count first, then compare, so workers that check together cannot all pass.
-        if ($limiter->hit(self::THROTTLE_KEY, 60) > $max) {
-            throw ThrottleExceededException::limitReached($max, $max, $limiter->availableIn(self::THROTTLE_KEY));
+        $count = (int) $limiter->hit(self::THROTTLE_KEY, 60);
+
+        if ($count > $max) {
+            $exception = ThrottleExceededException::limitReached($max, $max, $limiter->availableIn(self::THROTTLE_KEY));
+            $exception->backlogDelay = $exception->retryAfter + 60 * intdiv($count - $max - 1, max(1, $max));
+
+            throw $exception;
         }
     }
 

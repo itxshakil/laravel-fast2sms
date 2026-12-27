@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shakil\Fast2sms\Traits;
 
 use DateTimeInterface;
+use Illuminate\Support\Arr;
 use Shakil\Fast2sms\Contracts\ResponseInterface;
 use Shakil\Fast2sms\Responses\DeliveryReportResponse;
 
@@ -23,7 +24,7 @@ trait ManagesDeliveryReports
      */
     public function smsLogs(string|DateTimeInterface $from, string|DateTimeInterface $to, ?int $page = null, ?int $limit = null): DeliveryReportResponse
     {
-        $query = array_filter([...$this->period($from, $to), 'limit' => $limit, 'page' => $page], static fn (int|string|null $value): bool => $value !== null);
+        $query = Arr::whereNotNull([...$this->period($from, $to), 'limit' => $limit, 'page' => $page]);
 
         return new DeliveryReportResponse($this->client()->get('/sms_logs', $query)->getRawData());
     }
