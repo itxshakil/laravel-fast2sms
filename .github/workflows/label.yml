@@ -5,12 +5,15 @@
 # file with configuration.  For more information, see:
 # https://github.com/actions/labeler
 
+# GitHub blocks pull_request_target on public repositories by default, and a fork's token can't
+# write labels on pull_request, so fork PRs are labelled by hand.
+
 name: Labeler
-on: [pull_request_target]
+on: [pull_request]
 
 jobs:
   label:
-
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
