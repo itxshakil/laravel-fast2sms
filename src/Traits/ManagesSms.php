@@ -114,6 +114,8 @@ trait ManagesSms
     /**
      * Send an OTP SMS.
      *
+     * @deprecated Fast2SMS has discontinued this API. Use sendOtp() or an approved DLT template. Will be removed in v3.0.0.
+     *
      * @throws Fast2smsException
      */
     public function otp(string|array $numbers, string $otpValue): ResponseInterface
@@ -157,6 +159,8 @@ trait ManagesSms
 
     /**
      * Queue an OTP SMS.
+     *
+     * @deprecated Fast2SMS has discontinued this API. Use sendOtp() or an approved DLT template. Will be removed in v3.0.0.
      *
      * @param array<int, string|int>|string $numbers
      *

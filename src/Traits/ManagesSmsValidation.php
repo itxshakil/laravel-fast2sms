@@ -35,7 +35,7 @@ trait ManagesSmsValidation
             SmsRoute::QUICK => $this->assertNotEmpty($this->message, 'Message content is required for Quick SMS.'),
             SmsRoute::DLT => $this->validateDltParameters(),
             SmsRoute::DLT_MANUAL => $this->validateDltManualParameters(),
-            SmsRoute::OTP => $this->assertNotEmpty($this->message, 'OTP value is required for OTP SMS.'),
+            SmsRoute::OTP => $this->validateRetiredOtpRoute(),
         };
     }
 
@@ -153,6 +153,19 @@ trait ManagesSmsValidation
             SmsRoute::DLT_MANUAL => new DltManualPayloadBuilder(),
             SmsRoute::OTP => new OtpPayloadBuilder(),
         };
+    }
+
+    /**
+     * @throws Fast2smsException
+     */
+    private function validateRetiredOtpRoute(): void
+    {
+        trigger_error(
+            '[Fast2SMS] Fast2SMS has discontinued the API behind otp() and the "otp" route; use sendOtp() or an approved DLT template instead. Will be removed in v3.0.0.',
+            E_USER_DEPRECATED,
+        );
+
+        $this->assertNotEmpty($this->message, 'OTP value is required for OTP SMS.');
     }
 
     /**

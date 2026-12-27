@@ -20,6 +20,7 @@ use Shakil\Fast2sms\Contracts\ClientInterface;
 use Shakil\Fast2sms\Contracts\Fast2smsInterface;
 use Shakil\Fast2sms\Contracts\ImmediateSmsSenderInterface;
 use Shakil\Fast2sms\Contracts\ImmediateWhatsAppSenderInterface;
+use Shakil\Fast2sms\Contracts\SmartOtpInterface;
 use Shakil\Fast2sms\Contracts\SmsSenderInterface;
 use Shakil\Fast2sms\Contracts\WebhookHandlerInterface;
 use Shakil\Fast2sms\Contracts\WebhookManagerInterface;
@@ -48,6 +49,7 @@ class Fast2smsServiceProvider extends ServiceProvider
             SmsSenderInterface::class,
             ImmediateSmsSenderInterface::class,
             AccountManagerInterface::class,
+            SmartOtpInterface::class,
             WebhookManagerInterface::class,
         ],
         'fast2sms.whatsapp' => [

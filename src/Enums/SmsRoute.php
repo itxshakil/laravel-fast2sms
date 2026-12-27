@@ -8,6 +8,9 @@ enum SmsRoute: string
 {
     case DLT = 'dlt';
 
+    /**
+     * @deprecated Fast2SMS has discontinued this API. Use sendOtp() or an approved DLT template. Will be removed in v3.0.0.
+     */
     case OTP = 'otp';
 
     case QUICK = 'q';

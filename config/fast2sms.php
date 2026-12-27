@@ -210,6 +210,32 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Smart OTP
+    |--------------------------------------------------------------------------
+    |
+    | Used by Fast2sms::sendOtp(), verifyOtp() and resendOtp().
+    |
+    | id     — The OTP ID from Smart OTP > OTP Template List in the Fast2sms panel.
+    | expiry — Minutes until a code expires (1 to 10080).
+    | length — Digits in a generated code (4 to 10).
+    | limits — OTPs allowed per phone number and per visitor IP in the given
+    |          number of minutes. 0 turns a limit off. Many mobile users can
+    |          share one IP, so keep per_ip well above per_mobile.
+    |
+    */
+    'otp' => [
+        'id' => env('FAST2SMS_OTP_ID'),
+        'expiry' => env('FAST2SMS_OTP_EXPIRY', 15),
+        'length' => env('FAST2SMS_OTP_LENGTH', 6),
+        'limits' => [
+            'per_mobile' => env('FAST2SMS_OTP_LIMIT_PER_MOBILE', 5),
+            'per_ip' => env('FAST2SMS_OTP_LIMIT_PER_IP', 30),
+            'minutes' => env('FAST2SMS_OTP_LIMIT_MINUTES', 10),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | WhatsApp Settings
     |--------------------------------------------------------------------------
     |

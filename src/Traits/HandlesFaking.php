@@ -69,6 +69,15 @@ trait HandlesFaking
     /**
      * @throws Fast2smsException
      */
+    public static function assertOtpSentTo(string $mobile): void
+    {
+        self::ensureFaking();
+        self::$fake->assertOtpSentTo($mobile);
+    }
+
+    /**
+     * @throws Fast2smsException
+     */
     public static function assertSentTimes(int $count): void
     {
         self::ensureFaking();

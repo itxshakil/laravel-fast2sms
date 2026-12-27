@@ -29,6 +29,14 @@ class Fast2smsPhone implements ValidationRule
     }
 
     /**
+     * Whether the value is exactly one 10-digit Indian mobile number.
+     */
+    public static function isValid(string $number): bool
+    {
+        return preg_match('/^[6-9]\d{9}$/D', $number) === 1;
+    }
+
+    /**
      * Run the validation rule.
      *
      * @param Closure(string, ?string=):PotentiallyTranslatedString $fail
@@ -44,7 +52,7 @@ class Fast2smsPhone implements ValidationRule
         $numbers = $this->single ? [(string) $value] : array_map(trim(...), explode(',', (string) $value));
 
         foreach ($numbers as $number) {
-            if (! preg_match('/^[6-9]\d{9}$/D', $number)) {
+            if (! self::isValid($number)) {
                 $fail(self::MESSAGE);
 
                 return;

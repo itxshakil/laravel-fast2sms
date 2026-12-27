@@ -20,7 +20,7 @@ enum ResponseType: string
         return match (true) {
             str_contains($path, '/whatsapp') => self::WhatsApp,
             $path === '/wallet' => self::WalletBalance,
-            $path === '/bulkV2' => self::Sms,
+            $path === '/bulkV2', str_starts_with($path, '/otp/') => self::Sms,
             $path === '/dlt_manager' => self::DltManager,
             default => self::Generic,
         };

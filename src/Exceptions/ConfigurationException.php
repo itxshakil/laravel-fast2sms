@@ -14,6 +14,11 @@ class ConfigurationException extends Fast2smsException
         return new self('Fast2sms API Key is not configured. Please set FAST2SMS_API_KEY in your .env file.');
     }
 
+    public static function missingOtpId(): self
+    {
+        return new self('No Smart OTP template is configured. Set FAST2SMS_OTP_ID in your .env file to the OTP ID from Smart OTP > OTP Template List.');
+    }
+
     public static function queuingNotEnabled(): self
     {
         return new self('Queuing is not enabled. Set fast2sms.queue.enabled = true in your config before calling onQueue() or onConnection().');

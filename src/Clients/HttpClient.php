@@ -149,7 +149,8 @@ class HttpClient implements ClientInterface, SupportsDuplicateKeyInterface
      */
     private function executeRequest(string $path, Closure $call, array $payload): ResponseInterface
     {
-        $response = $this->sendWithRetry($call);
+        // Each check uses up one of the few attempts a code allows.
+        $response = $this->sendWithRetry($call, $path === '/otp/verify' ? 1 : 3);
         $data = $response->json();
 
         try {
@@ -177,9 +178,8 @@ class HttpClient implements ClientInterface, SupportsDuplicateKeyInterface
      * @throws ApiException
      * @throws NetworkException
      */
-    private function sendWithRetry(Closure $call): Response
+    private function sendWithRetry(Closure $call, int $maxAttempts): Response
     {
-        $maxAttempts = 3;
         $sleepMicroseconds = 100_000;
         $lastException = null;
 

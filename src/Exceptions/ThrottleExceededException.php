@@ -21,4 +21,12 @@ class ThrottleExceededException extends Fast2smsException
 
         return $exception;
     }
+
+    public static function tooManyOtps(int $retryAfter): self
+    {
+        $exception = new self('Too many OTPs were requested. Try again later.');
+        $exception->retryAfter = max(1, $retryAfter);
+
+        return $exception;
+    }
 }

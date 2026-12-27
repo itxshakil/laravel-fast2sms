@@ -64,6 +64,18 @@ class Fast2smsFake
      */
     private array $recordedWebhooks = [];
 
+    /**
+     * Numbers an OTP was sent or resent to.
+     *
+     * @var list<string>
+     */
+    private array $otpNumbers = [];
+
+    /**
+     * The only code verifyOtp() accepts. Null accepts any.
+     */
+    private ?string $acceptedOtp = null;
+
     public function __construct()
     {
         $this->sentMessages = collect();
@@ -123,8 +135,8 @@ class Fast2smsFake
 
                 $path = parse_url((string) $request->url(), PHP_URL_PATH) ?? '';
 
-                // A balance check, which the balance gate makes before every send, is not a message.
-                if (! str_ends_with($path, '/wallet')) {
+                // Checking a balance, as the balance gate does before every send, or a code is not a message.
+                if (! str_ends_with($path, '/wallet') && ! str_ends_with($path, '/otp/verify')) {
                     $fake->recordMessage($payload, $path);
                 }
 
@@ -146,6 +158,8 @@ class Fast2smsFake
 
         if ($this->isWhatsAppSend($path)) {
             $this->recordedWhatsApp[] = new RecordedWhatsAppSend($this->whatsAppParameters($payload), $now);
+        } elseif (str_contains($path, '/otp/')) {
+            $this->otpNumbers[] = (string) ($payload['mobile'] ?? '');
         } elseif ($path === '' || str_ends_with($path, '/bulkV2')) {
             $this->recordedSms[] = new RecordedSmsSend($this->smsParameters($payload), $now);
         }
@@ -160,6 +174,26 @@ class Fast2smsFake
         $this->recordedSms = [];
         $this->recordedWhatsApp = [];
         $this->recordedWebhooks = [];
+        $this->otpNumbers = [];
+        $this->acceptedOtp = null;
+    }
+
+    /**
+     * Make verifyOtp() reject every code except this one.
+     */
+    public function acceptOtp(string $otp): self
+    {
+        $this->acceptedOtp = $otp;
+
+        return $this;
+    }
+
+    /**
+     * Assert that a Smart OTP was sent to the given number.
+     */
+    public function assertOtpSentTo(string $mobile): void
+    {
+        Assert::assertContains($mobile, $this->otpNumbers, "No OTP was sent to number: $mobile.");
     }
 
     /** @return list<RecordedSmsSend> */
@@ -473,7 +507,7 @@ class Fast2smsFake
     }
 
     /**
-     * Assert that nothing was sent (neither SMS nor WhatsApp).
+     * Assert that nothing was sent (no SMS, WhatsApp message or OTP).
      */
     public function assertNothingSent(): void
     {
@@ -485,6 +519,11 @@ class Fast2smsFake
         Assert::assertEmpty(
             $this->recordedWhatsApp,
             'A WhatsApp message was sent when nothing was expected.',
+        );
+
+        Assert::assertEmpty(
+            $this->otpNumbers,
+            'An OTP was sent when nothing was expected.',
         );
     }
 
@@ -617,6 +656,10 @@ class Fast2smsFake
                 'request_id' => $requestId,
             ],
             str_ends_with($path, '/whatsapp') => ['status' => true, 'message' => $message, 'request_id' => $requestId],
+            str_ends_with($path, '/otp/verify') => $this->acceptedOtp === null || $this->acceptedOtp === ($payload['otp'] ?? null)
+                ? ['return' => true, 'status_code' => 200, 'message' => 'OTP verified successfully']
+                : ['return' => false, 'status_code' => 400, 'message' => 'Invalid OTP'],
+            str_contains($path, '/otp/') => ['return' => true, 'status_code' => 200, 'request_id' => $requestId, 'message' => 'OTP sent successfully'],
             str_ends_with($path, '/media') => ['id' => 'MEDIA_ID'],
             default => ['success' => true, 'message' => $message, 'data' => []],
         };

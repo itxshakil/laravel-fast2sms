@@ -44,13 +44,7 @@ trait AppliesSendGuards
         $release = $this->reserveSend($dedupKey);
 
         try {
-            if (config('fast2sms.throttle.enabled', false)) {
-                (new SendRateThrottle())->check();
-            }
-
-            if (config('fast2sms.balance_gate.enabled', false)) {
-                $this->checkBalanceGate();
-            }
+            $this->checkLimits();
         } catch (Throwable $e) {
             $release();
 
@@ -58,6 +52,23 @@ trait AppliesSendGuards
         }
 
         return $release;
+    }
+
+    /**
+     * Check the guards that depend on the account instead of the message.
+     *
+     * @throws InsufficientBalanceException
+     * @throws ThrottleExceededException
+     */
+    protected function checkLimits(): void
+    {
+        if (config('fast2sms.throttle.enabled', false)) {
+            (new SendRateThrottle())->check();
+        }
+
+        if (config('fast2sms.balance_gate.enabled', false)) {
+            $this->checkBalanceGate();
+        }
     }
 
     /**
