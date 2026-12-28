@@ -1,10 +1,13 @@
 name: CI
 
+# Changes to the docs alone have nothing to test.
 on:
     push:
         branches: ["main"]
+        paths-ignore: ["**.md", "docs/**", "art/**"]
     pull_request:
         branches: ["main"]
+        paths-ignore: ["**.md", "docs/**", "art/**"]
 
 concurrency:
     group: ci-${{ github.ref }}
@@ -70,9 +73,9 @@ jobs:
         name: Tests (PHP ${{ matrix.php }} | ${{ matrix.os }} | ${{ matrix.deps }})
         runs-on: ${{ matrix.os }}
 
-        # Full PHP x dependency matrix on Linux; macOS and Windows only on the
-        # oldest and newest PHP with stable dependencies. Keeps macOS jobs under
-        # the free-plan concurrency limit so none of them queue.
+        # Full PHP x dependency matrix on Linux; Windows only on the oldest and
+        # newest PHP with stable dependencies. macOS is in macos.yml: its runners
+        # are sometimes never assigned, which failed runs after a 15-minute wait.
         strategy:
             fail-fast: false
             matrix:
@@ -80,8 +83,6 @@ jobs:
                 php: [8.3, 8.4, 8.5]
                 deps: [lowest, highest]
                 include:
-                    - { os: macos-latest, php: 8.3, deps: highest }
-                    - { os: macos-latest, php: 8.5, deps: highest }
                     - { os: windows-latest, php: 8.3, deps: highest }
                     - { os: windows-latest, php: 8.5, deps: highest }
 

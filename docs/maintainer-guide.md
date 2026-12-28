@@ -157,7 +157,7 @@ All scripts are defined in `composer.json` under `"scripts"`. The `qa` script ru
 
 ## CI/CD Pipeline
 
-The CI pipeline is defined in `.github/workflows/ci.yml` and runs on every push and pull request to `main`.
+The CI pipeline is defined in `.github/workflows/ci.yml` and runs on every push and pull request to `main`, except changes that touch only Markdown, `docs/` or `art/`.
 
 ### Jobs (all run in parallel)
 
@@ -168,7 +168,7 @@ The CI pipeline is defined in `.github/workflows/ci.yml` and runs on every push 
 | `packagist` | Composer | `composer.json` validity and optimised autoload |
 | `test` | PHPUnit 12 | Functional correctness across the matrix |
 
-No job waits on another, so a run takes as long as its slowest job (the macOS test runners).
+No job waits on another, so a run takes as long as its slowest job (the Windows test runners).
 Dependency installs are cached per OS, PHP version and dependency strategy by `ramsey/composer-install`.
 
 ### Test Matrix
@@ -176,7 +176,9 @@ Dependency installs are cached per OS, PHP version and dependency strategy by `r
 The `test` job runs:
 
 - **Linux** (`ubuntu-latest`): PHP `8.3`, `8.4`, `8.5` with both `lowest` and `highest` dependency versions (6 jobs).
-- **macOS** and **Windows**: PHP `8.3` and `8.5` with `highest` dependencies only (4 jobs).
+- **Windows**: PHP `8.3` and `8.5` with `highest` dependencies only (2 jobs).
+- **macOS**: the same two PHP versions, in `.github/workflows/macos.yml`, every Monday and by hand.
+  It is not part of CI because GitHub sometimes never assigns a macOS runner, which failed the run after 15 minutes.
 
 Windows runners need `pdo_sqlite` listed explicitly in `setup-php` extensions; Linux and macOS enable it by default.
 
@@ -204,9 +206,10 @@ Two workflows support the process:
 ### How to Cut a Release
 
 ```bash
-# 1. Ensure main is up to date and CI is green
+# 1. Ensure main is up to date and CI is green, and run the macOS tests
 git checkout main && git pull
 composer qa
+gh workflow run macos.yml --ref main
 
 # 2. Move the [Unreleased] items in CHANGELOG.md into a new [x.y.z] - YYYY-MM-DD section
 #    and update the compare links at the bottom of the file.
