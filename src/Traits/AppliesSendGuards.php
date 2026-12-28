@@ -15,6 +15,7 @@ use Shakil\Fast2sms\Events\LowBalanceDetected;
 use Shakil\Fast2sms\Exceptions\ApiException;
 use Shakil\Fast2sms\Exceptions\DuplicateSendException;
 use Shakil\Fast2sms\Exceptions\InsufficientBalanceException;
+use Shakil\Fast2sms\Exceptions\NetworkException;
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
 use Shakil\Fast2sms\Responses\WalletBalanceResponse;
 use Shakil\Fast2sms\Support\SendRateThrottle;
@@ -144,14 +145,28 @@ trait AppliesSendGuards
     }
 
     /**
+     * @throws ApiException|NetworkException when the balance can't be read and `abort` is on
      * @throws InsufficientBalanceException
      */
     private function checkBalanceGate(): void
     {
-        /** @var WalletBalanceResponse $balanceResponse */
-        $balanceResponse = $this->executeApiCall([], '/wallet');
-        $balance = $balanceResponse->balance;
         $abort = (bool) config('fast2sms.balance_gate.abort', true);
+
+        try {
+            /** @var WalletBalanceResponse $balanceResponse */
+            $balanceResponse = $this->executeApiCall([], '/wallet');
+        } catch (ApiException|NetworkException $exception) {
+            if ($abort) {
+                throw $exception;
+            }
+
+            // Told to send whatever the balance is, so not knowing it is no reason to stop.
+            report($exception);
+
+            return;
+        }
+
+        $balance = $balanceResponse->balance;
 
         if ($balance === null) {
             // Fast2SMS refused the lookup, which says nothing about the balance.
