@@ -43,6 +43,8 @@ Or via your `.env` file:
 FAST2SMS_DATABASE_LOGGING=true
 ```
 
+If a row can't be written, for example because the migration hasn't run, the message is not affected: `send()` returns the answer from Fast2SMS as usual, and the problem is reported to your error log without the number or the message.
+
 ## Querying Logs
 
 ```php
