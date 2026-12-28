@@ -160,7 +160,7 @@ All cost-saving features are **opt-in** and disabled by default. See [Cost-Savin
 | `throttle.store` | `FAST2SMS_THROTTLE_STORE` | `null` | Cache store (null = default) |
 | `balance_gate.enabled` | `FAST2SMS_BALANCE_GATE` | `false` | Check wallet balance before every send |
 | `balance_gate.threshold` | `FAST2SMS_BALANCE_THRESHOLD` | `10.0` | Minimum balance in ₹ before blocking |
-| `balance_gate.abort` | `FAST2SMS_BALANCE_ABORT` | `true` | Throw `InsufficientBalanceException` when below threshold |
+| `balance_gate.abort` | `FAST2SMS_BALANCE_ABORT` | `true` | Throw `InsufficientBalanceException` when below threshold, or the API error when the balance can't be read. When `false`, the message is sent in both cases |
 | `recipients.batch_size` | `FAST2SMS_BATCH_SIZE` | `0` | Split large lists into chunks (0 = disabled) |
 
 ---

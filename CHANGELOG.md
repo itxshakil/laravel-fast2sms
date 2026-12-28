@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.2] - 2026-12-28
+
+### Fixed
+
+- With `database_logging` on, a log row that can't be written no longer throws after the message was sent, and no longer hides why a send failed. The problem is reported without the number or the message.
+- With `balance_gate.abort` off, messages are sent when the balance can't be read.
+- `0` is accepted as a DLT variable.
+
 ## [2.4.1] - 2026-12-27
 
 ### Fixed
@@ -297,7 +305,8 @@ Initial public release of the `laravel-fast2sms` package.
 - Input validation and sanitization
 - Rate limiting support
 
-[Unreleased]: https://github.com/itxshakil/laravel-fast2sms/compare/v2.4.1...HEAD
+[Unreleased]: https://github.com/itxshakil/laravel-fast2sms/compare/v2.4.2...HEAD
+[2.4.2]: https://github.com/itxshakil/laravel-fast2sms/compare/v2.4.1...v2.4.2
 [2.4.1]: https://github.com/itxshakil/laravel-fast2sms/compare/v2.4.0...v2.4.1
 [2.4.0]: https://github.com/itxshakil/laravel-fast2sms/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/itxshakil/laravel-fast2sms/compare/v2.2.1...v2.3.0

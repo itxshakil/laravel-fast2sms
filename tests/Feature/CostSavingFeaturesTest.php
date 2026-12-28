@@ -4,14 +4,20 @@ declare(strict_types=1);
 
 namespace Shakil\Fast2sms\Tests\Feature;
 
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use Shakil\Fast2sms\Events\LowBalanceDetected;
+use Shakil\Fast2sms\Exceptions\ApiException;
+use Shakil\Fast2sms\Exceptions\AuthenticationException;
 use Shakil\Fast2sms\Exceptions\DuplicateSendException;
 use Shakil\Fast2sms\Exceptions\InsufficientBalanceException;
+use Shakil\Fast2sms\Exceptions\ServerException;
 use Shakil\Fast2sms\Exceptions\ThrottleExceededException;
 use Shakil\Fast2sms\Exceptions\ValidationException;
 use Shakil\Fast2sms\Facades\Fast2sms;
@@ -280,6 +286,41 @@ class CostSavingFeaturesTest extends TestCase
 
         $this->assertTrue($response->isSuccess());
         Event::assertDispatched(LowBalanceDetected::class);
+    }
+
+    #[Test]
+    #[TestWith([401])]
+    #[TestWith([500])]
+    public function it_sends_when_the_balance_cannot_be_read_and_abort_is_false(int $status): void
+    {
+        config(['fast2sms.balance_gate.enabled' => true, 'fast2sms.balance_gate.abort' => false]);
+        Exceptions::fake();
+
+        Http::fake([
+            $this->baseUrl . '/wallet' => Http::response(['return' => false, 'message' => 'Not now'], $status),
+            $this->baseUrl . '*' => Http::response(['return' => true, 'request_id' => 'sent-anyway']),
+        ]);
+
+        $this->assertTrue(Fast2sms::to('9876543210')->message('No balance known')->send()->isSuccess());
+        Exceptions::assertReported($status === 401 ? AuthenticationException::class : ServerException::class);
+    }
+
+    #[Test]
+    public function it_does_not_send_when_the_balance_cannot_be_read_and_abort_is_true(): void
+    {
+        config(['fast2sms.balance_gate.enabled' => true, 'fast2sms.balance_gate.abort' => true]);
+
+        Http::fake([
+            $this->baseUrl . '/wallet' => Http::response(['return' => false, 'message' => 'Not now'], 500),
+            $this->baseUrl . '*' => Http::response(['return' => true, 'request_id' => 'never']),
+        ]);
+
+        try {
+            Fast2sms::to('9876543210')->message('No balance known')->send();
+            $this->fail('Expected ApiException');
+        } catch (ApiException) {
+            Http::assertNotSent(static fn (Request $request): bool => ! str_contains($request->url(), '/wallet'));
+        }
     }
 
     #[Test]
