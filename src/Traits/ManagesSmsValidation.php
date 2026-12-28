@@ -174,7 +174,8 @@ trait ManagesSmsValidation
      */
     private function assertNotEmpty(mixed $value, string $message): void
     {
-        if (empty($value)) {
+        // Not empty(): "0" is a value, such as a balance or a count in a template.
+        if (in_array($value, [null, '', []], true)) {
             throw new ValidationException($message);
         }
     }

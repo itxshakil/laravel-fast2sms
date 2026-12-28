@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Shakil\Fast2sms\Tests\Feature;
 
+use Illuminate\Http\Client\Request;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\Test;
@@ -104,6 +105,15 @@ final class DltPayloadTest extends TestCase
         $this->expectException(ValidationException::class);
 
         $this->notify(new SmsMessage());
+    }
+
+    public function test_zero_is_a_value_for_a_dlt_variable(): void
+    {
+        Http::fake(['*' => Http::response(['return' => true, 'request_id' => 'zero'])]);
+
+        Fast2sms::to('9876543210')->route(SmsRoute::DLT)->senderId('ABCDEF')->templateId('123456')->variables(['0'])->send();
+
+        Http::assertSent(static fn (Request $request): bool => $request['variables_values'] === '0');
     }
 
     private function notify(SmsMessage $message): void
